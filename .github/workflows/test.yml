@@ -8,15 +8,32 @@ on:
 permissions:
   contents: read
 jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Inspect production and development dependencies
+        working-directory: frontend
+        run: |
+          npm audit --omit=dev || true
+          npm audit || true
+          npm outdated --depth=0 || true
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          git diff --stat -- package-lock.json
+          git diff --unified=0 -- package-lock.json
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Test Python
@@ -44,8 +61,8 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
       SAM_CLI_TELEMETRY: '0'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - uses: aws-actions/setup-sam@v2
