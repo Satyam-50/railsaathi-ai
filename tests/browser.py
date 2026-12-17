@@ -1,0 +1,226 @@
+"""Browser acceptance tests on a real loopback server. No UI or API interception."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from urllib.request import Request, build_opener, ProxyHandler
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def network(base):
+    client = build_opener(ProxyHandler({}))
+    with client.open(base + "/api/health", timeout=5) as response:
+        assert json.load(response)["ok"]
+    event = json.loads((ROOT / "infrastructure/event.json").read_text())
+    request = Request(base + event["path"], event["body"].encode(), event["headers"])
+    with client.open(request, timeout=5) as response:
+        assert json.load(response)["margin"] == -15
+    print("HTTP GET health and POST simulation passed", flush=True)
+
+
+def browser_test(base):
+    from playwright.sync_api import sync_playwright, expect
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width":1440,"height":1000})
+        page.set_default_timeout(8000)
+        errors, requests = [], []
+        page.on("pageerror",lambda e: errors.append(str(e)))
+        page.on("response",lambda r: requests.append((r.url.removeprefix(base),r.status)))
+        page.goto(base)
+        loc = page.locator
+        status = loc(".status h3")
+        metrics = loc(".metrics strong")
+        dialog = loc("dialog")
+        lab = loc("#lab")
+
+        def button(name):
+            return page.get_by_role("button",name=name,exact=True)
+
+        def click(name):
+            button(name).click()
+
+        def close():
+            loc(".close").click()
+            expect(dialog).not_to_be_visible()
+
+        def risk(name):
+            expect(status).to_have_text(name)
+            expect(loc("section[aria-busy]")).to_have_attribute("aria-busy","false")
+
+        def fits():
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        risk("Comfortable")
+        fits()
+        expect(metrics.nth(2)).to_have_text("+135 min")
+        click("Journey")
+        click("Alternatives")
+        expect(dialog.locator(".option")).to_have_count(3)
+        page.keyboard.press("Escape")
+        expect(dialog).not_to_be_visible()
+        click("Saved journeys")
+        expect(dialog).to_contain_text("No saved journeys")
+        close()
+        for name in ["How it works","Method & sources","How is this calculated?"]:
+            click(name)
+            expect(dialog).to_contain_text("5,000")
+            expect(dialog.locator("a")).to_have_attribute("href","https://open-meteo.com/")
+            close()
+        loc('[title="Toggle theme"]').click()
+        expect(loc(".shell")).to_have_class("dark shell")
+        loc('[title="Toggle theme"]').click()
+        click("Simulator")
+        for preset,expected in [("Tight","Tight"),("Critical","Critical"),("Missed","High risk"),
+                                ("Normal","Comfortable"),("High risk","High risk")]:
+            click(preset)
+            risk(expected)
+        expect(metrics.nth(2)).to_have_text("-15 min")
+        expect(loc("main .option").first).to_contain_text("20:30")
+        sliders = lab.locator('input[type="range"]')
+        sliders.first.press("ArrowRight")
+        expect(metrics.nth(2)).to_have_text("-16 min")
+        sliders.last.press("ArrowRight")
+        expect(metrics.nth(2)).to_have_text("-15 min")
+        pace = lab.locator("select").first
+        pace.select_option("Senior")
+        expect(metrics.nth(1)).to_have_text("40 min")
+        pace.select_option("Wheelchair")
+        expect(metrics.nth(1)).to_have_text("50 min")
+        for box in lab.locator('[type="checkbox"]').all():
+            box.check()
+        expect(metrics.nth(1)).to_have_text("60 min")
+        lab.locator('[type="number"]').fill("30")
+        expect(metrics.nth(1)).to_have_text("65 min")
+        click("Dense fog")
+        expect(loc('section[aria-label="Weather"]')).to_contain_text("80 m")
+        expect(metrics.nth(1)).to_have_text("65 min")
+        click("Dense fog")
+        click("Stop updates")
+        risk("Uncertain")
+        expect(loc("main .option")).to_have_count(0)
+        click("Restore feed")
+        risk("High risk")
+        for value,label in [("8","Reduced"),("24","Unreliable"),("-1","Missing"),("35","Stale")]:
+            lab.locator("select").last.select_option(value)
+            expect(loc("section[aria-busy] small")).to_contain_text(label)
+        loc('[title="Reset simulation"]').click()
+        risk("Comfortable")
+        loc(".notice").click()
+        expect(dialog).to_contain_text("High risk")
+        dialog.locator("input").uncheck()
+        close()
+        expect(loc(".notice")).not_to_be_visible()
+        loc('[title="Alert history"]').click()
+        dialog.locator("input").check()
+        close()
+        print("Navigation, alerts, keyboard sliders, all presets, mobility, fog and feed loss passed", flush=True)
+
+        def assistant():
+            loc(".foot button").last.click()
+            for control in dialog.locator("button:not(.close)").all():
+                with page.expect_response("**/api/assistant/explain") as info:
+                    control.click()
+                assert info.value.status == 200
+                expect(dialog.locator("p[aria-live]")).to_have_text(info.value.json()["answer"])
+            close()
+
+        assistant()
+        click("Save journey")
+        close()
+        page.reload()
+        risk("Comfortable")
+        click("Saved journeys")
+        dialog.locator(".row button").first.click()
+        risk("Comfortable")
+        click("Saved journeys")
+        click("Remove")
+        expect(dialog).to_contain_text("No saved journeys")
+        close()
+        click("Plan journey")
+        click("Try demo journey")
+        risk("Comfortable")
+        click("Plan journey")
+        form = loc("form")
+        for index,value in enumerate(["RNC","PNBE","NDLS"]):
+            form.locator("select").nth(index+1).select_option(value)
+        names = form.locator("input[maxlength]")
+        names.first.fill("TEST-A")
+        names.last.fill("TEST-A")
+        dates = form.locator('input[type="datetime-local"]')
+        dates.first.fill("2026-12-31T23:55")
+        dates.last.fill("2027-01-01T00:30")
+        click("Check connection")
+        expect(form.locator('[role="alert"]')).to_be_visible()
+        names.last.fill("TEST-B")
+        click("Check connection")
+        risk("Tight")
+        expect(metrics.nth(2)).to_have_text("+5 min")
+        expect(loc(".tag")).to_contain_text("Manual")
+        click("Update estimates")
+        form.locator('input[type="number"]').first.fill("25")
+        form.locator('input[type="number"]').nth(1).fill("5")
+        click("Check connection")
+        risk("High risk")
+        expect(metrics.nth(2)).to_have_text("-15 min")
+        expect(loc("main .option")).to_have_count(0)
+        click("Plan journey")
+        form.locator("select").first.select_option("Live")
+        click("Check connection")
+        expect(loc("main")).to_contain_text("Railway feed unavailable")
+        click("Edit manually")
+        expect(form.locator("select").first).to_have_value("Manual")
+        click("Check connection")
+        risk("Tight")
+        click("Simulator")
+        click("Start a simulated journey")
+        risk("Comfortable")
+        print("Assistant, bookmarks, validation, overnight journey, manual correction and live failure passed",flush=True)
+
+        page.set_viewport_size({"width":360,"height":800})
+        fits()
+        button("हिंदी").press("Enter")
+        risk("पर्याप्त समय")
+        fits()
+        click("अधिक जोखिम")
+        risk("अधिक जोखिम")
+        assistant()
+        click("यात्रा बनाएँ")
+        expect(form).to_contain_text("निर्धारित आगमन")
+        expect(form).to_contain_text("हावड़ा")
+        close()
+        for title in ["विकल्प","सहेजी यात्राएँ","विधि"]:
+            click(title)
+            expect(dialog).to_be_visible()
+            close()
+        click("अपडेट रोकें")
+        risk("अनिश्चित")
+        click("अपडेट फिर शुरू करें")
+        risk("अधिक जोखिम")
+        fits()
+        click("EN")
+        risk("High risk")
+        assert not errors, errors
+        for path,code in [("/api/simulate",200),("/api/risk/calculate",200),
+                          ("/api/risk/calculate",503),("/api/assistant/explain",200)]:
+            assert (path,code) in requests, (path,code)
+        print("360px Hindi and English, navigation, assistant, keyboard and requests passed",flush=True)
+        browser.close()
+
+
+if __name__ == "__main__":
+    # Do not use a developer's live credentials or make paid calls in acceptance tests.
+    env = {k:v for k,v in os.environ.items() if k not in
+           ("RAIL_URL","RAIL_TOKEN","BEDROCK_MODEL","MONITOR_TOKEN","TABLE")}
+    proc = subprocess.Popen([sys.executable,"serve.py","0"],cwd=ROOT,env=env,
+                            stdout=subprocess.PIPE,text=True)
+    try:
+        url = proc.stdout.readline().strip().split()[-1]
+        network(url)
+        browser_test(url)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
