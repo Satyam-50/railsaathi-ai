@@ -1,0 +1,19 @@
+# How a transfer is assessed
+
+Use scheduled interchange datetimes plus nonnegative delays, on a single IST calendar. Scheduled departure must follow arrival by at most 72 hours. An actual negative gap is allowed.
+
+Available minutes = estimated departure minus estimated arrival. Required minutes = custom walking time + assistance + five minutes for each of heavy luggage and children + a five-minute boarding buffer. Standard adds zero, senior adds 10 and wheelchair adds 20. These are editable planning assumptions, with no verified station accessibility data.
+
+Margin = available − required. Comfortable starts at 20, tight at 5, critical at 0 and high risk below 0. A negative margin indicates insufficient time under the selected assumptions. The connecting train may still be present.
+
+Freshness changes at 5, 15 and over 30 minutes. Missing or stale data overrides the risk label and removes alternatives. Figures shown then are provisional. Simulation freezes the selected age. Manual age advances with elapsed time. A live update requires a provider observation timestamp. A failed poll does not refresh the timestamp.
+
+A deterministic seed of 42 drives 5,000 trials. Net delay perturbation is normal with standard deviation 5, 10 or 20 minutes depending on freshness. The walking perturbation is independent and uniform from −3 to +6 minutes. Clamp total walking to at least one minute, including for passengers entering very short transfers. Count trials with nonnegative adjusted margin. This sensitivity experiment is illustrative and uncalibrated. No accuracy or catch probability is claimed.
+
+Only later direct sample departures after the current connection and at or after the passenger-ready time qualify. Rank by earliest departure, then arrival. All have equal data provenance and zero extra changes. Do not infer ticket validity. Real routing would need verified operating dates, cancellations, accessibility, multi-leg search and inventory.
+
+## Numerical check
+
+The unit suite compares each simulated fraction against numerical integration. At a given walking adjustment x, the chance of fitting the transfer under the assumed noise model is the standard normal cumulative probability at (margin − x) / spread. The test averages that quantity over 1,000 midpoint samples of the uniform walking adjustment, with the same one-minute floor. It checks 18 combinations of three margins, two walking times and three freshness bands within 2.5 percentage points. This checks implementation consistency only. No observed train outcomes are used.
+
+The freshness bands use completed minutes. At ages 0–4, 5–14 and 15–30 the spread is 5, 10 and 20 minutes respectively. At 31 or more, or when no reading exists, the model returns no count. Simulation and manual inputs cannot establish actual railway running status.
