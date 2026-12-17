@@ -2,7 +2,7 @@ name: RailSaathi checks
 on:
   push:
     branches: [main]
-    paths: ['backend/**', 'data/**', 'frontend/**', 'serve.py', 'tests/**', 'infrastructure/**']
+    paths: ['.github/workflows/test.yml', 'backend/**', 'data/**', 'frontend/**', 'serve.py', 'tests/**', 'infrastructure/**']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -19,12 +19,12 @@ jobs:
       - name: Inspect production and development dependencies
         working-directory: frontend
         run: |
-          npm audit --omit=dev || true
-          npm audit || true
-          npm outdated --depth=0 || true
+          npm install --package-lock-only --ignore-scripts --no-fund --save-exact next@16.5.3
+          npm install --package-lock-only --ignore-scripts --no-fund --save-dev --save-exact eslint-config-next@16.5.3
           npm audit fix --package-lock-only --ignore-scripts --no-fund || true
-          git diff --stat -- package-lock.json
+          sha256sum package-lock.json
           git diff --unified=0 -- package-lock.json
+          npm audit
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
