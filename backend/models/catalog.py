@@ -1,0 +1,44 @@
+import json
+from pathlib import Path
+from datetime import datetime, timedelta, timezone
+
+IST = timezone(timedelta(hours=5, minutes=30))
+DATA = Path(__file__).resolve().parents[2] / "data"
+STATIONS = json.loads((DATA / "stations.json").read_text(encoding="utf8"))
+TRAINS = json.loads((DATA / "sample_trains.json").read_text(encoding="utf8"))
+
+
+def instant(value):
+    result = datetime.strptime(value, "%Y-%m-%dT%H:%M").replace(tzinfo=IST)
+    if result.isoformat(timespec="minutes")[:16] != value:
+        raise ValueError
+    return result
+
+
+def validate(j):
+    allowed = {"mode", "source", "via", "dest", "first", "second", "arrival", "departure",
+               "delay", "onward", "walk", "pace", "bags", "kids", "age", "stamp", "fog", "cached"}
+    if set(j) - allowed or ("stamp" in j and type(j["stamp"]) is not int):
+        raise ValueError
+    if j["mode"] not in ("Simulation", "Manual", "Live"):
+        raise ValueError
+    route = [j[k] for k in ("source", "via", "dest")]
+    if len(set(route)) != 3 or not all(s in STATIONS for s in route):
+        raise ValueError
+    for k in ("first", "second"):
+        if not isinstance(j[k], str) or not 1 <= len(j[k].strip()) <= 60:
+            raise ValueError
+    if j["first"].strip().lower() == j["second"].strip().lower():
+        raise ValueError
+    for k, limit in dict(delay=2880, onward=2880, walk=240).items():
+        if type(j[k]) is not int or not 0 <= j[k] <= limit:
+            raise ValueError
+    if not j["walk"] or j["pace"] not in ("Standard", "Senior", "Wheelchair"):
+        raise ValueError
+    if any(type(j[k]) is not bool for k in ("bags", "kids")):
+        raise ValueError
+    if not timedelta(0) < instant(j["departure"]) - instant(j["arrival"]) <= timedelta(days=3):
+        raise ValueError
+    if j["age"] is not None and (type(j["age"]) is not int or j["age"] < 0):
+        raise ValueError
+

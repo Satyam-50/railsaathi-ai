@@ -1,0 +1,52 @@
+{
+  "TATA": [
+    "Tatanagar",
+    22.77,
+    86.2
+  ],
+  "HWH": [
+    "Howrah",
+    22.58,
+    88.34
+  ],
+  "NJP": [
+    "New Jalpaiguri",
+    26.68,
+    88.44
+  ],
+  "NDLS": [
+    "New Delhi",
+    28.64,
+    77.22
+  ],
+  "CNB": [
+    "Kanpur Central",
+    26.45,
+    80.35
+  ],
+  "PRYJ": [
+    "Prayagraj Junction",
+    25.44,
+    81.83
+  ],
+  "PNBE": [
+    "Patna Junction",
+    25.6,
+    85.14
+  ],
+  "BSB": [
+    "Varanasi Junction",
+    25.33,
+    82.99
+  ],
+  "RNC": [
+    "Ranchi",
+    23.35,
+    85.34
+  ],
+  "LKO": [
+    "Lucknow",
+    26.83,
+    80.92
+  ]
+}

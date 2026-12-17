@@ -1,0 +1,71 @@
+"""Local, same-origin server for the static Next export and the Lambda handler."""
+import sys
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qsl
+from backend.handlers.api import handler
+
+STATIC = Path(__file__).resolve().parent / "frontend" / "out"
+
+
+class Server(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(STATIC), **kwargs)
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
+
+    def list_directory(self, path):
+        self.send_error(404)
+
+    def log_request(self, code="-", size="-"):
+        # Journey paths include private capability IDs.
+        self.log_message("%s %s", self.command, code)
+
+    def do_GET(self):
+        if self.path.startswith("/api/"):
+            return self.api()
+        super().do_GET()
+
+    def do_POST(self):
+        if not self.path.startswith("/api/"):
+            return self.send_error(404)
+        self.api()
+
+    def api(self):
+        path = urlsplit(self.path)
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self.send_error(403)
+        if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) > 1:
+            return self.send_error(400)
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            return self.send_error(400)
+        if not 0 <= size <= 16384:
+            return self.send_error(413)
+        if self.command == "POST" and self.headers.get_content_type() != "application/json":
+            return self.send_error(415)
+        response = handler(dict(path=path.path, httpMethod=self.command,
+                                queryStringParameters=dict(parse_qsl(path.query)),
+                                headers=dict(self.headers),
+                                body=self.rfile.read(size).decode("utf8", "replace")))
+        data = response["body"].encode()
+        self.send_response(response["statusCode"])
+        for k, v in response["headers"].items():
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+if __name__ == "__main__":
+    if not (STATIC / "index.html").is_file():
+        sys.exit("Build frontend first with npm run build in frontend/")
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+    with ThreadingHTTPServer(("127.0.0.1", port), Server) as server:
+        print(f"RailSaathi http://127.0.0.1:{server.server_port}", flush=True)
+        server.serve_forever()

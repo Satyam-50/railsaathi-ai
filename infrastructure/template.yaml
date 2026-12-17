@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: RailSaathi private demonstration stack
+Parameters:
+  RailUrl:
+    Type: String
+    Default: ''
+  RailToken:
+    Type: String
+    Default: ''
+    NoEcho: true
+  MonitorToken:
+    Type: String
+    Default: ''
+    NoEcho: true
+  Model:
+    Type: String
+    Default: ''
+Conditions:
+  UseModel: !Not [!Equals [!Ref Model, '']]
+Globals:
+  Function:
+    CodeUri: package/
+    Runtime: python3.12
+    MemorySize: 256
+    Timeout: 20
+    Environment:
+      Variables:
+        TABLE: !Ref Journeys
+        RAIL_URL: !Ref RailUrl
+        RAIL_TOKEN: !Ref RailToken
+Resources:
+  Journeys:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires
+        Enabled: true
+  Alerts:
+    Type: AWS::SNS::Topic
+  Gateway:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      MethodSettings:
+        - ResourcePath: '/*'
+          HttpMethod: '*'
+          ThrottlingRateLimit: 5
+          ThrottlingBurstLimit: 10
+  Application:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.handlers.api.handler
+      Environment:
+        Variables:
+          MONITOR_TOKEN: !Ref MonitorToken
+          BEDROCK_MODEL: !Ref Model
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt Journeys.Arn
+        - !If
+          - UseModel
+          - Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${Model}'
+          - !Ref AWS::NoValue
+      Events:
+        Http:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Gateway
+            Path: /api/{proxy+}
+            Method: ANY
+  Monitor:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: backend.services.monitor.monitor
+      Timeout: 55
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          TOPIC: !Ref Alerts
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Scan, dynamodb:PutItem]
+              Resource: !GetAtt Journeys.Arn
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt Alerts.TopicName
+      Events:
+        Check:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(5 minutes)
+Outputs:
+  Backend:
+    Value: !Sub 'https://${Gateway}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/api'
+  OwnerTopic:
+    Value: !Ref Alerts

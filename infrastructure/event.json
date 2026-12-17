@@ -1,0 +1,8 @@
+{
+  "path": "/api/simulate",
+  "httpMethod": "POST",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"source\":\"TATA\",\"via\":\"HWH\",\"dest\":\"NJP\",\"first\":\"D101\",\"second\":\"D202\",\"mode\":\"Simulation\",\"arrival\":\"2026-12-17T17:00\",\"departure\":\"2026-12-17T19:45\",\"delay\":150,\"onward\":0,\"walk\":25,\"bags\":false,\"kids\":false,\"pace\":\"Standard\",\"age\":0}"
+}
