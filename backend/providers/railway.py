@@ -95,6 +95,35 @@ class RailRadar:
         required(len(stops) >= 2)
         return dict(number=number, name=train["name"][:120], days=days, stops=stops)
 
+    def status(self, number, origin):
+        """Only surface documented facts for the requested run, never a scheduled ETA."""
+        required(re.fullmatch("[0-9]{3,10}", number))
+        params = {"haltsOnly": "true"}
+        if origin:
+            params["date"] = origin
+        run = self.get("/trains/" + number + "/live", **params)
+        required(run["trainNumber"] == number and isinstance(run["startDate"], str))
+        day = datetime.strptime(run["startDate"], "%Y-%m-%d").date().isoformat()
+        required(day == run["startDate"] and (not origin or origin == day))
+        result = dict(provider=self.name, number=number, origin=day, state="unobserved")
+        if run.get("exceptions") or run.get("status") == "cancelled":
+            return dict(result, state="exception")
+        if run.get("isLive") is not True or run.get("status") != "running":
+            return result
+        required(run.get("exceptions") == [])
+        stamp = timestamp(run["lastUpdatedAt"])
+        required(stamp.date().isoformat() >= day and stamp <= datetime.now(IST))
+        result.update(stamp=stamp.isoformat(), state="running")
+        delay = run.get("delayMinutes")
+        if type(delay) is int and -1440 <= delay <= 2880:
+            result["delay"] = delay
+        for field in ("currentLocation", "nextHalt"):
+            entry = run.get(field) or {}
+            code = entry.get("stationCode")
+            if isinstance(code, str) and re.fullmatch("[A-Z0-9]{1,10}", code):
+                result[field] = code
+        return result
+
     def leg(self, j, rows, first):
         kind = "arrival" if first else "departure"
         number = j["first" if first else "second"].strip().upper()

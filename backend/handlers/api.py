@@ -5,7 +5,7 @@ import secrets
 import re
 import time
 from backend.models.catalog import STATIONS, TRAINS, validate
-from backend.providers.feeds import latest, weather, station_search
+from backend.providers.feeds import latest, weather, station_search, railradar_configured
 from backend.providers.config import secret
 from backend.risk_engine.core import calculate
 from backend.services import planner
@@ -44,11 +44,12 @@ def route(method, path, body, headers, query):
         if len(q) > 60:
             raise ValueError
         if path == "/planner":
-            configured = os.getenv("RAIL_PROVIDER") == "railradar" and bool(
-                os.getenv("RAILRADAR_API_KEY") or os.getenv("RAIL_PARAMETER"))
+            configured = railradar_configured()
             return dict(railradar=configured, edition=planner.BOOK["edition"], sources=planner.BOOK["sources"],
                         trains=[dict(number=s["number"], name=s["name"], stops=list(s["stops"]))
                                 for s in planner.LOCAL.values()])
+        if path == "/trains/status":
+            return planner.running_status(query["number"], query.get("date", ""))
         if path == "/trains/search":
             return dict(source="RailRadar", trains=planner.search(q, "hi" if query.get("lang") == "hi" else "en"))
         if path == "/stations/search":
@@ -56,7 +57,7 @@ def route(method, path, body, headers, query):
                 raise ValueError
             return {"source": "RailRadar", "stations": station_search(q, "hi" if query.get("lang") == "hi" else "en")}
         if path == "/health":
-            return {"ok":True,"railConfigured":bool(os.getenv("RAIL_PARAMETER") or (os.getenv("RAILRADAR_API_KEY") if os.getenv("RAIL_PROVIDER") == "railradar" else os.getenv("RAIL_URL") and os.getenv("RAIL_TOKEN")))}
+            return {"ok":True,"railConfigured":bool(railradar_configured() or os.getenv("RAIL_PARAMETER") or (os.getenv("RAIL_PROVIDER", "gateway") == "gateway" and os.getenv("RAIL_URL") and os.getenv("RAIL_TOKEN")))}
         if path == "/stations":
             return {k:v for k,v in STATIONS.items() if q in (k+v[0]).casefold()}
         if path == "/trains":

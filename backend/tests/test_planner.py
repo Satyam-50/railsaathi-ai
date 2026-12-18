@@ -75,6 +75,10 @@ class Launcher(unittest.TestCase):
             start_local.connect_railradar()
             self.assertEqual(os.environ["RAIL_PROVIDER"], "railradar")
             self.assertNotIn("fixture", stdout.getvalue())
+            self.assertNotIn("RAILRADAR_API_KEY", os.environ)
+            self.assertTrue(feeds.railradar_configured())
+            self.assertTrue(json.loads(call("/health")["body"])["railConfigured"])
+            self.assertNotIn("fixture", call("/planner")["body"])
             search.side_effect = ConnectionError
             with self.assertRaises(SystemExit):
                 start_local.connect_railradar()
@@ -148,3 +152,66 @@ class Contract(unittest.TestCase):
                 if i == 1:
                     self.assertEqual(data["issue"], "conflict")
                     self.assertEqual(data["latest"]["delay"], 40)
+
+
+class SingleTrain(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime, timedelta, timezone
+        feeds.cache.clear()
+        self.addCleanup(feeds.cache.clear)
+        now = datetime.now(timezone.utc) - timedelta(seconds=2)
+        self.data = dict(trainNumber="00001", startDate=now.date().isoformat(), status="running",
+                         lastUpdatedAt=now.isoformat(), exceptions=[], isLive=True, delayMinutes=13,
+                         currentLocation=dict(stationCode="AAA"), nextHalt=dict(stationCode="BBB"))
+        self.calls = []
+
+        def read(url, params):
+            self.calls.append((url, params))
+            return dict(success=True, data=self.data)
+
+        self.adapter = RailRadar(read)
+
+    def test_verified_run_cache_and_staleness(self):
+        with patch.object(feeds, "provider", return_value=self.adapter):
+            live = planner.running_status("00001")
+            self.assertEqual((live["state"], live["delay"], live["nextHalt"]), ("running",13,"BBB"))
+            self.assertNotIn("date", self.calls[0][1])
+            self.assertEqual(live["stamp"][-6:], "+05:30")
+            with patch.object(time, "time", return_value=time.time()+1900):
+                old = planner.running_status("00001")
+            self.assertEqual(len(self.calls), 1)
+            self.assertEqual(old["state"], "stale")
+            self.assertNotIn("delay", old)
+
+    def test_rejects_wrong_run_and_schedule_only(self):
+        with self.assertRaises(ValueError):
+            self.adapter.status("00002", "")
+        with self.assertRaises(ValueError):
+            self.adapter.status("00001", "2000-01-01")
+        self.data.update(isLive=False)
+        self.assertEqual(self.adapter.status("00001","")["state"], "unobserved")
+        self.data.update(exceptions=["test"])
+        self.assertEqual(self.adapter.status("00001","")["state"], "exception")
+
+    def test_status_route_validation_and_no_fabrication(self):
+        from backend.handlers.api import handler
+        event = dict(path="/api/trains/status", httpMethod="GET", queryStringParameters={"number":"../../"})
+        with patch.object(feeds, "provider", return_value=self.adapter):
+            self.assertEqual(handler(event)["statusCode"], 400)
+            self.assertFalse(self.calls)
+            event["queryStringParameters"] = {"number":"00001", "date":self.data["startDate"]}
+            self.data.pop("delayMinutes")
+            result = json.loads(handler(event)["body"])
+            self.assertEqual(result["state"], "running")
+            self.assertNotIn("delay", result)
+            self.assertEqual(self.calls[-1][1]["date"], self.data["startDate"])
+
+    def test_denied_access_diagnostics_never_echo_tokens(self):
+        from urllib.error import HTTPError
+        with patch.dict(os.environ, {"RAIL_PROVIDER":"railradar"}, clear=True), \
+                patch.object(feeds, "_session_key", "fixture"), \
+                patch.object(feeds, "fetch", side_effect=HTTPError("https://example.invalid",401,"fixture",{},None)):
+            with self.assertRaises(feeds.RailAccessError) as caught:
+                planner.search("00001","en")
+            self.assertNotIn("fixture", str(caught.exception))
+            self.assertIn("rejected", str(caught.exception))

@@ -1,3 +1,4 @@
+import { TrainStatus } from "./TrainStatus";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, FlaskConical, MapPin, Search, TrainFront, UserRound } from "lucide-react";
 import { api, clock, demo, Selection, Trip } from "../services/api";
@@ -185,6 +186,7 @@ export function JourneySearch({ hi, choose, manual }: {
         <section><h2><UserRound/>{t("Transfer preferences", "ट्रेन बदलने की ज़रूरतें")}</h2>
           <Mobility hi={hi} p={profile} set={adjust} />
         </section>
+        {remote && <TrainStatus hi={hi} first={fields.first} second={fields.second} />}
         <section className="coverage">
           <h2><TrainFront/>{t("Schedule coverage", "समय सारणी की जानकारी")}</h2>
           <p>{remote ? t("Running updates require a separate check after you select a pair.", "ट्रेनें चुनने के बाद लाइव जानकारी अलग से जाँचें।")

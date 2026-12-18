@@ -34,6 +34,12 @@ class Fixture:
             a: dict(name=a, departure=("06:00" if first else "11:00", 1)),
             b: dict(name=b, arrival=("10:00" if first else "17:30", 1))})
 
+    def status(self, number, origin):
+        from datetime import datetime, timezone
+        stamp = datetime.now(timezone.utc)
+        return dict(provider="RailRadar", number=number, origin=stamp.date().isoformat(),
+                    stamp=stamp.isoformat(), state="running", delay=11, nextHalt="BBB")
+
     def observe(self, trip):
         self.checks += 1
         if self.delay is None:
@@ -59,6 +65,9 @@ def exercise(page, url, source):
     inputs.nth(2).fill("Test inbound")
     click("Look up First train")
     click("00001 · Test inbound")
+    click("Track 00001")
+    expect(page.get_by_text("Reported delay", exact=False)).to_contain_text("11 min")
+    expect(page.get_by_text("Next stop", exact=False)).to_contain_text("BBB")
     inputs.nth(3).fill("00002")
     click("Find connections")
     click("Check transfer")
@@ -96,7 +105,7 @@ def exercise(page, url, source):
     expect(status).to_have_text("Uncertain")
     page.clock.fast_forward(3601000)
     expect(page.get_by_role("button", name="Resume monitoring")).to_be_visible()
-    print("Synthetic upstream browser checks passed: lookup, schedule, pause, polling, conflict, recovery, outage, auto-pause.")
+    print("Synthetic upstream browser checks passed: lookup, single-train status, schedule, pause, polling, conflict, recovery, outage, auto-pause.")
 
 
 if __name__ == "__main__":

@@ -80,10 +80,31 @@ FAILURES = (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowEr
 rail_slots = [Lock() for _ in range(16)]
 
 
+class RailAccessError(ConnectionError):
+    """Fixed local diagnostics only. Never include upstream payloads or request headers."""
+
+
+_session_key = None
+
+
+def set_session_key(value):
+    """Desktop launcher only. A key is never exported to child processes."""
+    global _session_key
+    _session_key = value
+    with rail_lock:
+        cache.clear()
+
+
+def railradar_configured():
+    return os.getenv("RAIL_PROVIDER") == "railradar" and bool(
+        _session_key or os.getenv("RAILRADAR_API_KEY") or os.getenv("RAIL_PARAMETER"))
+
+
 def provider():
     mode = os.getenv("RAIL_PROVIDER", "gateway")
     url = os.getenv("RAIL_URL")
-    token = secret("RAILRADAR_API_KEY" if mode == "railradar" else "RAIL_TOKEN", "RAIL_PARAMETER")
+    token = _session_key if mode == "railradar" else None
+    token = token or secret("RAILRADAR_API_KEY" if mode == "railradar" else "RAIL_TOKEN", "RAIL_PARAMETER")
     if not token or mode not in ("gateway", "railradar") or (mode == "gateway" and not url):
         raise ConnectionError
 
@@ -96,6 +117,13 @@ def provider():
             except (OSError, HTTPException) as exc:
                 if mode == "railradar" and isinstance(exc, HTTPError):
                     quota.update(exc.headers or {}, exc.code == 429)
+                    reasons = {
+                        401: "RailRadar rejected the key. Use the current key from your dashboard.",
+                        403: "RailRadar denied access. Check whether this endpoint is enabled.",
+                        429: "RailRadar request limit reached. Wait for the quota to reset.",
+                    }
+                    if exc.code in reasons:
+                        raise RailAccessError(reasons[exc.code]) from None
                 if attempt or isinstance(exc, HTTPError) and exc.code not in (502, 503, 504):
                     raise
                 time.sleep(0.1)

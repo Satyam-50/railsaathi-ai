@@ -12,6 +12,7 @@ from http.server import ThreadingHTTPServer
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from serve import STATIC, Server
+from backend.providers import feeds
 
 
 class LocalOnly(HTTPRedirectHandler):
@@ -36,6 +37,7 @@ def probe(base):
 
 
 def local_environment():
+    feeds.set_session_key(None)
     for name in ("TABLE", "TOPIC", "BEDROCK_MODEL", "MONITOR_TOKEN", "RAIL_URL", "RAIL_TOKEN", "RAIL_PROVIDER", "RAILRADAR_API_KEY", "RAIL_SECRET_ARN", "RAIL_PARAMETER", "MONITOR_PARAMETER"):
         os.environ.pop(name, None)
 
@@ -69,15 +71,20 @@ def connect_railradar():
     token = getpass.getpass("RailRadar API key (hidden, this session only): ").strip()
     if not token or not token.isascii() or not token.isprintable():
         sys.exit("No usable key. Start without --live to use the timetable.")
-    os.environ.update(RAIL_PROVIDER="railradar", RAILRADAR_API_KEY=token)
+    os.environ["RAIL_PROVIDER"] = "railradar"
+    feeds.set_session_key(token)
+    del token
     try:
         hits = search("12074", "en")
         if not any(hit["number"] == "12074" for hit in hits):
             raise ConnectionError
+    except feeds.RailAccessError as err:
+        local_environment()
+        sys.exit(str(err))
     except ConnectionError:
         local_environment()
         sys.exit("RailRadar lookup failed. Check key, network and quota. Start without --live for offline planning.")
-    print("RailRadar train lookup verified. Running updates still require two observed trains.")
+    print("RailRadar search verified. Track either train individually. Live transfer risk needs two observed trains.")
 
 
 def run(open_browser=True, port=8080, check=False, live=False):

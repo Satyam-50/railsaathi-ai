@@ -2,7 +2,7 @@
 import json
 import re
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from backend.models.catalog import DATA, STATIONS, instant
 from backend.providers import feeds
 
@@ -38,6 +38,8 @@ def lookup(key, ttl, read):
             if service.name != "RailRadar":
                 raise ConnectionError
             result = read(service)
+        except feeds.RailAccessError:
+            raise
         except feeds.FAILURES:
             raise ConnectionError from None
         feeds.remember(key, (time.monotonic(), result))
@@ -48,6 +50,22 @@ def search(q, lang):
     if not 2 <= len(q.strip()) <= 40:
         raise ValueError
     return lookup(("names", q, lang), 600, lambda api: api.trains(q, lang))
+
+
+def running_status(number, origin=""):
+    if not re.fullmatch("[0-9]{3,10}", number) or (
+            origin and date.fromisoformat(origin).isoformat() != origin):
+        raise ValueError
+    result = lookup(("running", number, origin), 60, lambda api: api.status(number, origin))
+    if result["state"] != "running":
+        return result
+    age = int((time.time() - datetime.fromisoformat(result["stamp"]).timestamp()) // 60)
+    if age < 0:
+        raise ConnectionError
+    if age > 30:
+        return dict(provider=result["provider"], number=number, origin=result["origin"],
+                    state="stale", stamp=result["stamp"], age=age)
+    return dict(result, age=age)
 
 
 def schedule(number):

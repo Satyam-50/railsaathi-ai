@@ -28,6 +28,7 @@ function Install-RailAwsMsi([string]$Name, [string]$Uri) {
         $process = Start-Process -FilePath 'msiexec.exe' -WindowStyle Hidden -Wait -PassThru -ArgumentList @(
             '/i', ('"' + $file + '"'), '/qn', '/norestart'
         )
+        if ($process.ExitCode -eq 1601) { throw 'Windows Installer is unavailable here. Reopen the project in a regular Windows PowerShell terminal and run .\Setup-AWS.ps1 -Install.' }
         if ($process.ExitCode -eq 3010) { throw "$Name needs a restart. Restart Windows when ready and rerun setup." }
         if ($process.ExitCode -ne 0) {
             throw "$Name installer returned $($process.ExitCode). See docs/aws-deployment.md for manual installation."
@@ -38,6 +39,12 @@ function Install-RailAwsMsi([string]$Name, [string]$Uri) {
     }
 }
 
+# Reuse the local Python environment for uv and SAM in this shell only.
+# Keep system tools first and never add these directories to the permanent PATH.
+$localScripts = Join-Path $PSScriptRoot '.aws-toolkit\Scripts'
+if (Test-Path -LiteralPath $localScripts -PathType Container) {
+    $env:Path = $env:Path + ';' + $localScripts
+}
 $tools = @('uv', 'uvx', 'aws', 'sam')
 Write-Host 'RailSaathi Windows preflight | Profile railsaathi | Workload region ap-south-1 | No deployment'
 $missing = @($tools | Where-Object { -not (Test-RailTool $_) })
@@ -55,8 +62,6 @@ if ($missing.Count -and -not $Install) { throw 'Run .\Setup-AWS.ps1 -Install fir
 
 if ($Install -and $missing.Count) {
     if ((Read-Host "Install the missing tools listed above on this PC? [y/N]") -ne 'y') { return }
-    Write-Host 'Checking HTTPS connectivity to the AWS CLI installer host.'
-    Invoke-WebRequest -Uri 'https://awscli.amazonaws.com/AWSCLIV2-User.msi' -Method Head -UseBasicParsing -TimeoutSec 15 | Out-Null
     if ($missing -contains 'uv' -or $missing -contains 'uvx') {
         if (-not (Test-RailTool 'winget')) { throw 'Install uv from https://docs.astral.sh/uv/getting-started/installation/ and retry.' }
         & winget.exe install --exact --id astral-sh.uv --source winget

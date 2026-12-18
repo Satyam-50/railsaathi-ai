@@ -1,7 +1,7 @@
 name: RailSaathi checks
 on:
   push:
-    branches: [main]
+    branches: [main, 'verify/railradar-status']
   pull_request:
   workflow_dispatch:
 permissions:
