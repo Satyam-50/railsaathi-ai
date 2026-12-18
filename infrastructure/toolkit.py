@@ -1,5 +1,6 @@
 """Interactive, local Codex setup. No IAM writes, deployments or workload calls."""
 import configparser
+import json
 import os
 import re
 import shutil
@@ -47,6 +48,10 @@ def check_profile(name, home):
     return current
 
 
+READ_TOOLS = ["aws___search_documentation", "aws___read_documentation", "aws___retrieve_skill",
+              "aws___list_regions", "aws___get_regional_availability"]
+
+
 def merge_mcp(original, profile):
     """Edit only a newly generated [mcp_servers.aws-mcp] table. Verify TOML semantics."""
     require(PROFILE.fullmatch(profile), "Invalid profile.")
@@ -56,6 +61,19 @@ def merge_mcp(original, profile):
             "No generated Codex aws-mcp command. See docs/aws-deployment.md.")
     require("env" not in target, "A generated env block already exists. Merge it manually.")
     env = {"AWS_MCP_PROXY_PROFILES": profile, "AWS_REGION": REGION, "AWS_DEFAULT_REGION": REGION}
+    # Restrict the new server to read-only tools. Never expand a more restrictive configuration.
+    tools = target.get("enabled_tools", READ_TOOLS)
+    require(isinstance(tools, list), "Review the generated tool selection manually.")
+    allowed = [tool for tool in READ_TOOLS if tool in tools]
+    require(allowed, "No matching read-only MCP tools. Review the wizard output.")
+    if "enabled_tools" in target:
+        require(set(tools) <= set(READ_TOOLS), "Review the generated tool selection before using MCP.")
+    else:
+        header = re.compile(r'(?m)^\[mcp_servers\.(?:aws-mcp|"aws-mcp")\][ \t]*(?:#[^\r\n]*)?(?=\r?$)')
+        require(len(header.findall(original)) == 1, "Review the generated server header manually.")
+        newline = "\r\n" if "\r\n" in original else "\n"
+        original = header.sub(lambda m: m.group(0) + newline + "enabled_tools = " + json.dumps(allowed), original)
+        target["enabled_tools"] = allowed
     target["env"] = env
     addition = "\n[mcp_servers.aws-mcp.env]\n" + "".join(f'{k} = "{v}"\n' for k, v in env.items())
     result = original.rstrip("\r\n") + "\n" + addition

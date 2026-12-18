@@ -76,7 +76,7 @@ class RailRadar:
         required(run["trainNumber"].upper() == number and run["startDate"] == origin)
         if run["exceptions"] != [] or run["status"] == "cancelled":
             raise InvalidRun
-        required(run["status"] == "running")
+        required(run["status"] == "running" and run["isLive"] is True)
         route = [s for s in run["route"] if s["isHalt"] is True]
         codes = [s["stationCode"] for s in route]
         a, b = (j["source"], j["via"]) if first else (j["via"], j["dest"])

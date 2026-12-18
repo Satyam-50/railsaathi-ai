@@ -102,7 +102,11 @@ class ToolkitTests(unittest.TestCase):
 
     def test_mcp_preserves_commands(self):
         edited = toolkit.merge_mcp(self.toml, "railsaathi")
-        self.assertTrue(edited.startswith(self.toml))
+        self.assertIn('[mcp_servers.other]\ncommand = "existing"', edited)
+        server = toolkit.tomllib.loads(edited)["mcp_servers"]["aws-mcp"]
+        self.assertEqual(server["enabled_tools"], toolkit.READ_TOOLS)
+        self.assertEqual(server["args"], ["proxy"])
+        self.assertEqual(server["startup_timeout_sec"], 30)
         env = toolkit.tomllib.loads(edited)["mcp_servers"]["aws-mcp"]["env"]
         self.assertEqual(env["AWS_REGION"], "ap-south-1")
         self.assertEqual(env["AWS_MCP_PROXY_PROFILES"], "railsaathi")
@@ -110,6 +114,13 @@ class ToolkitTests(unittest.TestCase):
             toolkit.merge_mcp(edited, "another")
         with self.assertRaises(ValueError):
             toolkit.merge_mcp("[mcp_servers.other]", "railsaathi")
+
+    def test_no_mcp_expansion(self):
+        narrow = self.toml + 'enabled_tools = ["aws___list_regions"]\n'
+        result = toolkit.tomllib.loads(toolkit.merge_mcp(narrow, "railsaathi"))
+        self.assertEqual(result["mcp_servers"]["aws-mcp"]["enabled_tools"], ["aws___list_regions"])
+        with self.assertRaises(ValueError):
+            toolkit.merge_mcp(self.toml + 'enabled_tools = ["write"]\n', "railsaathi")
 
     def test_rules_keep_project_text(self):
         text = toolkit.merge_rules("Project\n", "First")

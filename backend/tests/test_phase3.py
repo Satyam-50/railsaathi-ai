@@ -32,7 +32,7 @@ class Railway(unittest.TestCase):
                    "scheduled"+event.title(): stamp+":00+05:30"}
             other = {"isHalt": True, "stationCode": adjacent}
             self.runs[number] = {"trainNumber": number, "startDate": start, "exceptions": [],
-                                 "status": "running", "route": [via, other] if idx else [other, via],
+                                 "status": "running", "isLive": True, "route": [via, other] if idx else [other, via],
                                  "lastUpdatedAt": f"2026-12-17T18:0{idx}:00+05:30"}
         self.adapter = RailRadar(self.request)
 
@@ -64,6 +64,14 @@ class Railway(unittest.TestCase):
             self.assertTrue(body["cutoff"].startswith("2026-12-17T19:15"))
             self.assertEqual(self.adapter.search("How", "en"), [{"code":"HWH", "name":"Howrah"}])
         self.assertFalse(calculate(dict(self.trip, age=31), self.adapter.timetable(self.trip))["options"])
+
+    def test_reject_timetable_fallback_and_round_arrival_up(self):
+        self.runs["12301"]["isLive"] = False
+        with self.assertRaises(ValueError):
+            self.adapter.observe(self.trip)
+        self.runs["12301"]["isLive"] = True
+        self.board["trains"][0]["live"]["expectedArrivalTime"] = self.trip["arrival"] + ":00.500+05:30"
+        self.assertEqual(self.adapter.observe(self.trip)["delay"], 1)
 
     def test_reject_ambiguous_cancelled_and_schedule_only(self):
         self.runs["12301"]["exceptions"] = ["CANCELLED"]
