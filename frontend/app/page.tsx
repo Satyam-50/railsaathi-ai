@@ -559,16 +559,16 @@ export default function Home() {
                 </button>
               </section>
             )}
+            {alerts && history.length > 1 && (
+              <button className="notice" onClick={() => open("Alerts")}>
+                <Bell />
+                {r ? word(r.risk) : t("Checking", "जाँच जारी")} · {r?.margin ?? "–"}{" "}
+                {min} · {t("History", "इतिहास")}
+              </button>
+            )}
             <Weather p={p} key={p.mode + p.via} tick={tick} hi={hi} />
           </div>
         </div>
-        {alerts && history.length > 1 && (
-          <button className="notice" onClick={() => open("Alerts")}>
-            <Bell />
-            {r ? word(r.risk) : t("Checking", "जाँच जारी")} · {r?.margin ?? "–"}{" "}
-            {min} · {t("History", "इतिहास")}
-          </button>
-        )}
         <footer>
           RailSaathi AI · {t("Fog Mode", "कोहरा मोड")}{" "}
           <button onClick={() => open("How it works")}>

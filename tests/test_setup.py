@@ -47,6 +47,15 @@ class InMemoryHTTP:
 
 
 class LocalTests(unittest.TestCase):
+    def test_peer_disconnect_during_response(self):
+        server = Server.__new__(Server)
+        with patch("http.server.SimpleHTTPRequestHandler.handle", side_effect=ConnectionAbortedError()):
+            server.handle()
+        self.assertTrue(server.close_connection)
+        with patch("http.server.SimpleHTTPRequestHandler.handle", side_effect=RuntimeError()):
+            with self.assertRaises(RuntimeError):
+                server.handle()
+
     def test_local_cloud_switches(self):
         switches = ["TABLE", "TOPIC", "BEDROCK_MODEL", "MONITOR_TOKEN", "RAIL_URL", "RAIL_TOKEN"]
         with patch.dict(os.environ, dict.fromkeys(switches, "test")):

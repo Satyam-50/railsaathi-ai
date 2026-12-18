@@ -151,6 +151,11 @@ i svg {
   color: var(--blue);
   box-shadow: inset 0 -3px;
 }
+.dark .tools button:hover,
+.dark .plain:hover {
+  color: var(--text);
+  background: #243959;
+}
 .tools {
   gap: 3px;
 }
@@ -413,12 +418,15 @@ dialog button {
   margin: 4px 2px;
 }
 .notice {
-  position: fixed;
-  bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  box-shadow: 0 5px 30px #00225022;
-  white-space: nowrap;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 14px;
+  color: var(--blue);
+  border-color: var(--blue);
+  white-space: normal;
+}
+.dark .notice:hover {
+  background: #243959;
 }
 .loading {
   min-height: 310px;
@@ -589,10 +597,7 @@ dialog button {
     padding-right: 12px;
   }
 }
-.notice {
-  bottom: 6px;
-  padding: 7px 14px;
-}
+
 .option {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -618,7 +623,7 @@ dialog button {
 .leg div,dialog p,.option,strong {overflow-wrap:anywhere;min-width:0}
 .leg div:last-child{flex-shrink:0}
 :lang(hi) .chips button{font-size:14px}
-@media(max-width:580px){.notice{max-width:95vw;white-space:normal}.actions{flex-wrap:wrap} .leg div:last-child{max-width:45%} .row label {line-height:1.8}}
+@media(max-width:580px){.actions{flex-wrap:wrap} .leg div:last-child{max-width:45%} .row label {line-height:1.8}}
 @media(min-width:821px) and (max-width:1050px){.fields label {min-width:0}}
 
 /* Keep the decision and personal transfer deadline together. */
@@ -667,8 +672,7 @@ input[type=range] { min-height: 24px; margin-top: 6px; }
   .leg { gap: 6px; }
   .leg > svg { width: 16px; height: 16px; margin: 0; padding: 4px; }
   .chips button { min-height: 38px; }
-  .notice { bottom: max(6px, env(safe-area-inset-bottom)); }
-  footer { padding-bottom: 68px; }
+  footer { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
 }
 @media(max-width:480px) {
   .hero { padding-bottom: 99px; }
