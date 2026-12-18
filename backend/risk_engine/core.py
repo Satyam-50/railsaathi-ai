@@ -17,7 +17,7 @@ def freshness(age):
             "Unreliable" if age <= 30 else "Stale")
 
 
-def alternatives(j, ready):
+def alternatives(j, ready, services=()):
     options = []
     if j["mode"] == "Simulation":
         for start, end, name, dep, arr in TRAINS:
@@ -30,10 +30,18 @@ def alternatives(j, ready):
             if d >= ready and d > instant(j["departure"]) + timedelta(minutes=j["onward"]):
                 options.append(dict(name=name, departure=d.isoformat(), arrival=a.isoformat(),
                                     margin=int((d-ready).total_seconds()/60)))
-    return sorted(options, key=lambda x: (x["departure"], x["arrival"]))
+    if j["mode"] == "Live":
+        from datetime import datetime
+        onward = instant(j["departure"]) + timedelta(minutes=j["onward"])
+        for service in services:
+            dep = datetime.fromisoformat(service["departure"])
+            if dep >= ready and dep > onward:
+                options.append(dict(service, margin=int((dep - ready).total_seconds() / 60)))
+    unique = {(o["name"], o["departure"]): o for o in options}
+    return sorted(unique.values(), key=lambda x: (x["departure"], x["arrival"], x["name"]))[:5]
 
 
-def calculate(j):
+def calculate(j, services=()):
     validate(j)
     arrival = instant(j["arrival"]) + timedelta(minutes=j["delay"])
     departure = instant(j["departure"]) + timedelta(minutes=j["onward"])
@@ -47,7 +55,9 @@ def calculate(j):
     spread = {"Fresh": 5, "Reduced": 10, "Unreliable": 20}.get(quality)
     catches = None if uncertain else sum(
         margin + rng.gauss(0, spread) >= max(1 - j["walk"], rng.uniform(-3, 6)) for _ in range(5000))
-    return dict(arrival=arrival.isoformat(), departure=departure.isoformat(),
+    cutoff = departure - timedelta(minutes=needed)
+    return dict(cutoff=cutoff.isoformat(), assistance=extra, spread=spread,
+                arrival=arrival.isoformat(), departure=departure.isoformat(),
                 available=available, needed=needed, margin=margin, quality=quality,
                 risk="Uncertain" if uncertain else classify(margin), catches=catches,
-                options=[] if uncertain else alternatives(j, arrival + timedelta(minutes=needed)))
+                options=[] if uncertain else alternatives(j, arrival + timedelta(minutes=needed), services))

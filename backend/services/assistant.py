@@ -2,17 +2,20 @@ import os
 from backend.risk_engine.core import calculate
 
 
-def explain(data):
+def explain(data, services=()):
     j, q, hi = data["trip"], data["q"], data.get("hi")
     if q == "Wheelchair transfer?":
         j = dict(j,pace="Wheelchair")
-    r = calculate(j)
+    r = calculate(j, services)
     if r["risk"] == "Uncertain":
         return {"answer":"पहले समय की पुष्टि करें।" if hi else "Refresh railway estimates first."}
     if q == "Next train?":
         answer = ("कोई सत्यापित विकल्प नहीं।" if hi else "No confirmed alternative.")
         if r["options"]:
             o = r["options"][0]
+            if j["mode"] == "Live":
+                prefix = "समय सारणी · " if hi else "Timetable only · "
+                return dict(answer=prefix + o["name"] + " · " + o["departure"][:16].replace("T", " "))
             answer = ("उदाहरण " + o["name"].split()[0] if hi else "Sample " + o["name"])+" · "+o["departure"][11:16]
         return dict(answer=answer)
     a,n,m = r["available"],r["needed"],r["margin"]

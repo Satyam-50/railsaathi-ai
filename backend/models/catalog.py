@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -23,10 +24,13 @@ def validate(j):
     if j["mode"] not in ("Simulation", "Manual", "Live"):
         raise ValueError
     route = [j[k] for k in ("source", "via", "dest")]
-    if len(set(route)) != 3 or not all(s in STATIONS for s in route):
+    if len(set(route)) != 3 or not all(isinstance(s, str) and re.fullmatch(r"[A-Z0-9]{1,10}", s)
+                                       and (s in STATIONS or j["mode"] != "Simulation") for s in route):
+        raise ValueError
+    if any(k in j and type(j[k]) is not bool for k in ("fog", "cached")):
         raise ValueError
     for k in ("first", "second"):
-        if not isinstance(j[k], str) or not 1 <= len(j[k].strip()) <= 60:
+        if not isinstance(j[k], str) or not 1 <= len(j[k]) <= 60 or not j[k].strip() or not j[k].isprintable():
             raise ValueError
     if j["first"].strip().lower() == j["second"].strip().lower():
         raise ValueError
@@ -41,4 +45,3 @@ def validate(j):
         raise ValueError
     if j["age"] is not None and (type(j["age"]) is not int or j["age"] < 0):
         raise ValueError
-

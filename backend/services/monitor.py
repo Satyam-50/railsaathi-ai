@@ -16,26 +16,48 @@ def transition(item, r, now):
     return len(history)>1 and now-item["sent"].get(status,0)>=600
 
 
+def process(row, sns):
+    item = json.loads(row["body"])
+    now = int(time.time())
+    if item["expires"] <= now or not item.get("subscribed") or item["trip"]["mode"] != "Live":
+        return
+    trip = item["trip"]
+    try:
+        item["trip"] = latest(trip, trip)
+    except ConnectionError:
+        # An explicit cancellation or rejected run cannot be treated as on time.
+        item["trip"] = dict(trip, age=None, cached=True)
+    result = calculate(item["trip"])
+    notify = transition(item, result, now)
+    if notify:
+        item["sent"][result["risk"]] = now
+    # Claim the transition atomically before publishing. A stale scan can never resend it.
+    if not save(item, previous=row["body"]):
+        return
+    if notify:
+        detail = ("Update unavailable. Recheck with the station." if result["risk"] == "Uncertain"
+                  else f"Margin {result['margin']} min. Verify with the railway.")
+        sns.publish(TopicArn=os.environ["TOPIC"], Subject="RailSaathi | " + result["risk"],
+                    Message=f"{trip['via']} · {result['risk']}. {detail}")
+    print(json.dumps({"risk": result["risk"], "quality": result["quality"]}))
+
+
 def monitor(event, context):
     import boto3
+    db, sns = table(), boto3.client("sns")
     page = {}
+    failures = 0
     while True:
-        batch = table().scan(**page)
+        batch = db.scan(Limit=20, **page)
         for row in batch["Items"]:
-            item = json.loads(row["body"])
-            now = int(time.time())
-            if item["expires"] <= now or not item.get("subscribed"):
-                continue
-            j = item["trip"]
-            item["trip"] = latest(j,j)
-            r = calculate(item["trip"])
-            if transition(item,r,now):
-                boto3.client("sns").publish(TopicArn=os.environ["TOPIC"],
-                    Subject="RailSaathi | "+r["risk"],
-                    Message=f"{j['via']} · {r['risk']}. Last margin {r['margin']} min. Verify railway updates.")
-                item["sent"][r["risk"]] = now
-            save(item)
-            print(json.dumps({"risk":r["risk"], "quality":r["quality"]}))
+            if context and context.get_remaining_time_in_millis() < 12000:
+                raise RuntimeError("Monitor capacity reached. Reduce active registrations.")
+            try:
+                process(row, sns)
+            except Exception:
+                failures += 1
         if "LastEvaluatedKey" not in batch:
             break
-        page = {"ExclusiveStartKey":batch["LastEvaluatedKey"]}
+        page = {"ExclusiveStartKey": batch["LastEvaluatedKey"]}
+    if failures:
+        raise RuntimeError(f"Monitor could not process {failures} records")

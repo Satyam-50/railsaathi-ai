@@ -1,23 +1,41 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: RailSaathi private demonstration stack
+Description: RailSaathi - IAM protected demonstration API
 Parameters:
+  RailProvider:
+    Type: String
+    Default: gateway
+    AllowedValues: [gateway, railradar]
   RailUrl:
     Type: String
     Default: ''
-  RailToken:
+    AllowedPattern: '^$|^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._/-]*)?$'
+  RailParameter:
     Type: String
     Default: ''
-    NoEcho: true
-  MonitorToken:
+    AllowedPattern: '^$|^/railsaathi/[A-Za-z0-9_.-]+$'
+  MonitorParameter:
     Type: String
     Default: ''
-    NoEcho: true
+    AllowedPattern: '^$|^/railsaathi/[A-Za-z0-9_.-]+$'
+  MonitorState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [DISABLED, ENABLED]
   Model:
     Type: String
     Default: ''
+    AllowedPattern: '^[A-Za-z0-9.:-]*$'
+  SignedProxyOrigin:
+    Description: Leave blank to omit hosting. Requires an existing authenticated SigV4 relay.
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[A-Za-z0-9.-]+$'
 Conditions:
   UseModel: !Not [!Equals [!Ref Model, '']]
+  HasRailParameter: !Not [!Equals [!Ref RailParameter, '']]
+  HasMonitorParameter: !Not [!Equals [!Ref MonitorParameter, '']]
+  HostFrontend: !Not [!Equals [!Ref SignedProxyOrigin, '']]
 Globals:
   Function:
     CodeUri: package/
@@ -28,12 +46,16 @@ Globals:
       Variables:
         TABLE: !Ref Journeys
         RAIL_URL: !Ref RailUrl
-        RAIL_TOKEN: !Ref RailToken
+        RAIL_PROVIDER: !Ref RailProvider
+        RAIL_PARAMETER: !Ref RailParameter
 Resources:
   Journeys:
     Type: AWS::DynamoDB::Table
     Properties:
       BillingMode: PAY_PER_REQUEST
+      OnDemandThroughput:
+        MaxReadRequestUnits: 10
+        MaxWriteRequestUnits: 5
       AttributeDefinitions:
         - AttributeName: id
           AttributeType: S
@@ -49,61 +71,160 @@ Resources:
     Type: AWS::Serverless::Api
     Properties:
       StageName: Prod
+      EndpointConfiguration: REGIONAL
+      Auth:
+        DefaultAuthorizer: AWS_IAM
       MethodSettings:
         - ResourcePath: '/*'
           HttpMethod: '*'
-          ThrottlingRateLimit: 5
-          ThrottlingBurstLimit: 10
+          ThrottlingRateLimit: 3
+          ThrottlingBurstLimit: 6
+          DataTraceEnabled: false
+  ApplicationRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ApplicationAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ApplicationLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem]
+                Resource: !GetAtt Journeys.Arn
+              - !If
+                - HasRailParameter
+                - Effect: Allow
+                  Action: ssm:GetParameter
+                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RailParameter}'
+                - !Ref AWS::NoValue
+              - !If
+                - HasMonitorParameter
+                - Effect: Allow
+                  Action: ssm:GetParameter
+                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${MonitorParameter}'
+                - !Ref AWS::NoValue
+              - !If
+                - UseModel
+                - Effect: Allow
+                  Action: bedrock:InvokeModel
+                  Resource: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${Model}'
+                - !Ref AWS::NoValue
+  ApplicationLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/railsaathi/${AWS::StackName}/application'
+      RetentionInDays: 7
+  MonitorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: MonitorAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt MonitorLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:Scan, dynamodb:PutItem]
+                Resource: !GetAtt Journeys.Arn
+              - !If
+                - HasRailParameter
+                - Effect: Allow
+                  Action: ssm:GetParameter
+                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RailParameter}'
+                - !Ref AWS::NoValue
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Alerts
+  MonitorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/railsaathi/${AWS::StackName}/monitor'
+      RetentionInDays: 7
   Application:
     Type: AWS::Serverless::Function
     Properties:
       Handler: backend.handlers.api.handler
+      Role: !GetAtt ApplicationRole.Arn
+      ReservedConcurrentExecutions: 3
+      LoggingConfig:
+        LogGroup: !Ref ApplicationLogs
       Environment:
         Variables:
-          MONITOR_TOKEN: !Ref MonitorToken
+          MONITOR_PARAMETER: !Ref MonitorParameter
           BEDROCK_MODEL: !Ref Model
-      Policies:
-        - Statement:
-            - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:PutItem]
-              Resource: !GetAtt Journeys.Arn
-        - !If
-          - UseModel
-          - Statement:
-              - Effect: Allow
-                Action: bedrock:InvokeModel
-                Resource: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${Model}'
-          - !Ref AWS::NoValue
       Events:
-        Http:
+        Read:
           Type: Api
           Properties:
             RestApiId: !Ref Gateway
             Path: /api/{proxy+}
-            Method: ANY
+            Method: GET
+        Assess:
+          Type: Api
+          Properties:
+            RestApiId: !Ref Gateway
+            Path: /api/{proxy+}
+            Method: POST
   Monitor:
     Type: AWS::Serverless::Function
     Properties:
       Handler: backend.services.monitor.monitor
+      Role: !GetAtt MonitorRole.Arn
       Timeout: 55
       ReservedConcurrentExecutions: 1
+      LoggingConfig:
+        LogGroup: !Ref MonitorLogs
       Environment:
         Variables:
           TOPIC: !Ref Alerts
-      Policies:
-        - Statement:
-            - Effect: Allow
-              Action: [dynamodb:Scan, dynamodb:PutItem]
-              Resource: !GetAtt Journeys.Arn
-        - SNSPublishMessagePolicy:
-            TopicName: !GetAtt Alerts.TopicName
       Events:
         Check:
           Type: ScheduleV2
           Properties:
             ScheduleExpression: rate(5 minutes)
+            State: !Ref MonitorState
+            RetryPolicy:
+              MaximumRetryAttempts: 1
+              MaximumEventAgeInSeconds: 120
+  Hosting:
+    Type: AWS::Amplify::App
+    Condition: HostFrontend
+    Properties:
+      Name: !Sub '${AWS::StackName}-web'
+      Platform: WEB
+      CustomRules:
+        - Source: '/api/<*>'
+          Target: !Sub '${SignedProxyOrigin}/api/<*>'
+          Status: '200'
+  DemoBranch:
+    Type: AWS::Amplify::Branch
+    Condition: HostFrontend
+    Properties:
+      AppId: !GetAtt Hosting.AppId
+      BranchName: demo
+      EnableAutoBuild: false
 Outputs:
   Backend:
     Value: !Sub 'https://${Gateway}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/api'
   OwnerTopic:
     Value: !Ref Alerts
+  HostingDomain:
+    Condition: HostFrontend
+    Value: !GetAtt Hosting.DefaultDomain

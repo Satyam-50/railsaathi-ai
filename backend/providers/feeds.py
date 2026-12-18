@@ -4,6 +4,10 @@ import math
 import os
 import time
 from datetime import datetime
+from http.client import HTTPException
+from urllib.error import HTTPError
+from backend.providers.config import secret
+from backend.providers.railway import Gateway, InvalidRun, RailRadar
 from threading import Lock
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -24,50 +28,107 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def fetch(url, params, headers=None):
+def fetch(url, params, headers=None, timeout=5):
     parts = urlsplit(url)
     if (parts.scheme != "https" or not parts.hostname or parts.username is not None
             or parts.query or parts.fragment):
         raise ValueError
     request = Request(url + "?" + urlencode(params), headers=headers or {})
-    with build_opener(NoRedirect).open(request, timeout=5) as response:
-        return json.loads(response.read(65536))
+    with build_opener(NoRedirect).open(request, timeout=timeout) as response:
+        limit = 1024 * 1024 if headers else 65536
+        payload = response.read(limit + 1)
+        if len(payload) > limit:
+            raise ValueError
+        return json.loads(payload)
 
 
-def latest(j, stored=None):
-    params = {k: j[k] for k in ("source", "via", "dest", "first", "second", "arrival", "departure")}
-    key = tuple(params.values())
-    update = None
-    try:
-        token = os.getenv("RAIL_TOKEN")
-        if not token:
-            raise ValueError
-        candidate = fetch(os.environ["RAIL_URL"], params, {"Authorization": "Bearer " + token})
-        stamp = candidate["stamp"]
-        if type(stamp) is not int or not 0 < stamp <= int(time.time() * 1000):
-            raise ValueError
-        if any(type(candidate[k]) is not int or not 0 <= candidate[k] <= 2880
-               for k in ("delay", "onward")):
-            raise ValueError
-        update = {k: candidate[k] for k in ("stamp", "delay", "onward")}
-    except (ValueError, KeyError, TypeError, OSError, TimeoutError):
-        pass
+FAILURES = (ValueError, KeyError, TypeError, AttributeError, OSError, OverflowError, HTTPException, RecursionError)
+rail_slots = [Lock() for _ in range(16)]
 
+
+def provider():
+    mode = os.getenv("RAIL_PROVIDER", "gateway")
+    url = os.getenv("RAIL_URL")
+    token = secret("RAILRADAR_API_KEY" if mode == "railradar" else "RAIL_TOKEN", "RAIL_PARAMETER")
+    if not token or mode not in ("gateway", "railradar") or (mode == "gateway" and not url):
+        raise ConnectionError
+
+    def request(endpoint, params):
+        for attempt in range(2):
+            try:
+                return fetch(endpoint, params, {"Authorization": "Bearer " + token}, timeout=1.25)
+            except (OSError, HTTPException) as exc:
+                if attempt or isinstance(exc, HTTPError) and exc.code not in (502, 503, 504):
+                    raise
+                time.sleep(0.1)
+
+    return RailRadar(request) if mode == "railradar" else Gateway(request, url)
+
+
+def remember(key, value):
     with rail_lock:
-        # Re-read *after* the network call so a slower request cannot rewind a newer one.
+        if len(cache) >= 256:
+            cache.pop(next(iter(cache)))
+        cache[key] = value
+
+
+def station_search(query, lang):
+    key = ("station", query, lang)
+    old = cache.get(key)
+    if old and time.monotonic() - old[0] < 300:
+        return old[1]
+    try:
+        rows = provider().search(query, lang)
+        remember(key, (time.monotonic(), rows))
+        return rows
+    except FAILURES:
+        raise ConnectionError from None
+
+
+def latest(j, stored=None, details=None):
+    params = {k: j[k] for k in ("source", "via", "dest", "first", "second", "arrival", "departure")}
+    key = (os.getenv("RAIL_PROVIDER", "gateway"), os.getenv("RAIL_URL"), *params.values())
+    with rail_slots[hash(key) % len(rail_slots)]:
         old = cache.get(key)
         if stored and (not old or stored["stamp"] > old["stamp"]):
-            old = stored
-        if update and (not old or update["stamp"] > old["stamp"]):
-            old = update
-            if len(cache) >= 256:
-                cache.pop(next(iter(cache)))
-            cache[key] = update
+            old = {k: stored[k] for k in ("stamp", "delay", "onward")}
+        reused = True
+        if not old or time.monotonic() - old.get("fetched", -100) >= 30:
+            try:
+                service = provider()
+                data = service.observe(params)
+                stamp = data["stamp"]
+                stamps = data.get("stamps", [stamp, stamp])
+                if (len(stamps) != 2 or type(stamp) is not int or
+                        any(type(v) is not int or not 0 < v <= int(time.time()*1000) for v in stamps)
+                        or min(stamps) != stamp or
+                        any(type(data[k]) is not int or not 0 <= data[k] <= 2880 for k in ("delay", "onward"))):
+                    raise ValueError
+                if old and (stamp <= old["stamp"] or any(
+                        a < b for a, b in zip(stamps, old.get("stamps", [])))):
+                    raise ValueError
+                old = dict(delay=data["delay"], onward=data["onward"], stamp=stamp, stamps=stamps,
+                           fetched=time.monotonic(), source=service.name)
+                remember(key, old)
+                reused = False
+            except InvalidRun:
+                cache.pop(key, None)
+                raise ConnectionError from None
+            except FAILURES:
+                pass
         if not old:
             raise ConnectionError
-        return {**j, **{k: old[k] for k in ("stamp", "delay", "onward")},
-                "age": max(0, (int(time.time()*1000)-old["stamp"])//60000),
-                "cached": not update or update["stamp"] < old["stamp"]}
+        age = max(0, (int(time.time()*1000)-old["stamp"])//60000)
+        if details is not None:
+            details["provider"] = old.get("source", "Stored")
+            if age <= 30 and old.get("source") == "RailRadar":
+                if "services" not in old:
+                    try:
+                        old["services"] = provider().timetable(params)
+                    except FAILURES:
+                        old["services"] = []
+                details["services"] = old["services"]
+        return {**j, **{k: old[k] for k in ("stamp", "delay", "onward")}, "age": age, "cached": reused}
 
 
 def number(value, low, high):
@@ -100,6 +161,8 @@ def parse_weather(result, now):
 
 
 def weather(code):
+    if code not in STATIONS:
+        return dict(status="unavailable")
     _, lat, lon = STATIONS[code]
     with weather_locks[code]:
         now = time.time()
@@ -114,7 +177,7 @@ def weather(code):
             data = parse_weather(result, time.time())
             cache[code] = time.time(), data
             return dict(data, status="fresh")
-        except (TypeError, ValueError, KeyError, OSError, OverflowError, TimeoutError):
+        except FAILURES:
             if old and now - old[0] <= MAX_FALLBACK:
                 return dict(old[1], status="stale")
             return dict(status="unavailable", summary="Weather unavailable. Check local conditions.")

@@ -17,13 +17,25 @@ def db():
     return conn
 
 
-def save(item):
+def save(item, previous=None):
     body = json.dumps(item)
     if os.getenv("TABLE"):
-        table().put_item(Item=dict(id=item["id"], body=body, expires=item["expires"]))
+        target = table()
+        guard = {}
+        if previous is not None:
+            guard = dict(ConditionExpression="#body = :prior AND expires > :now",
+                         ExpressionAttributeNames={"#body": "body"},
+                         ExpressionAttributeValues={":prior": previous, ":now": int(time.time())})
+        try:
+            target.put_item(Item=dict(id=item["id"], body=body, expires=item["expires"]), **guard)
+        except target.meta.client.exceptions.ConditionalCheckFailedException:
+            return False
     else:
         with db() as conn:
             conn.execute("INSERT OR REPLACE INTO trips VALUES(?,?,?)",(item["id"],body,item["expires"]))
+
+
+    return True
 
 
 def get(key):
