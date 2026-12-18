@@ -1,5 +1,16 @@
 # Verification record · 18 December 2026
 
+## Phase 4 evidence
+
+- On the Windows development PC, 49 backend tests and 13 setup tests passed. Lint, TypeScript, production export, launcher probes, SAM lint and SAM build passed. A second instance selected a free port when 8080 was busy.
+- Chromium ran the static export and Python API on loopback at 1440 × 1000 and 360 × 800. Tests included English and Hindi, operating days, a Tatanagar overnight route with two shared stations, name and number filters, a date beyond the edition, manual delays, later trains, Ask Saathi, theme, saved journeys, simulator and keyboard controls.
+- A second browser suite used a deliberately synthetic upstream behind the real HTTP handler. It checked explicit train and station lookups, schedule-only isolation, switching to monitoring, pause, recovery, conflicting updates, timed refresh and the one-hour limit. No provider credential was used. Masked launcher input was tested with mocks.
+- One local HTTP sample returned the BBS–PNBE search in 15.5 ms and the selected schedule calculation in 1.6 ms. The 70-minute manual delay returned −15 minutes. A 100-minute delay returned −45. Setting age to 31 minutes withheld alternatives. These are individual observations on a development PC.
+- The Open-Meteo smoke test observed the 21:15 IST model update and a cache hit. Real HTTP weather calls for HWH, BBS and PNBE succeeded in about 4.1–5.0 seconds after an HWH timeout. Some separate network attempts timed out. The app labels unavailable or stale readings, and permits a retry.
+- All seven staged handler events passed. For actual Docker invocation, inspect the sam job under [the current commit](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml). The local Windows machine has no Docker engine. The two new events check the 85-minute transfer and the +55 minute scheduled margin. No live data, IAM grants, AWS resources or Bedrock access are needed.
+
+### Earlier Phase 3 evidence
+
 [Windows browser job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50289397099/job/155115431078) · [SAM and Docker job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50289397099/job/155115430928) · [Dependency audit](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50289397099/job/155115430679)
 
 ## Windows startup
@@ -29,7 +40,7 @@ These are single-machine observations with fictional input. They do not measure 
 
 ## Reproduce
 
-Run the [README verification commands](../README.md#verification). Use a virtual environment for Playwright. The browser suite starts a new isolated launcher on an OS-selected port. It sends real HTTP requests and runs Chromium without intercepting API traffic. The workflow retains its sample screenshots for three days. The screenshots show fictional data from real Chromium tests. The [earlier Chromium run](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50243774693) predates a minor dark-theme hover change and movement of alert history below the simulator.
+Run the [README verification commands](../README.md#verification). Use a virtual environment for Playwright. The browser suite starts a new isolated launcher on an OS-selected port. It sends real HTTP requests and runs Chromium without intercepting API traffic. The workflow retains its sample screenshots for three days. Screenshots show published timetables, manual inputs or clearly labeled fictional demo data. The [earlier Chromium run](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50243774693) predates a minor dark-theme hover change and movement of alert history below the simulator.
 
 | Area | Exercised |
 |---|---|

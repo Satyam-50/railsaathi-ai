@@ -51,3 +51,14 @@
 - [ ] Test an authorized live railway provider. No railway credential or licensed gateway was supplied.
 - [ ] With separate approval, verify hosted AWS, actual SNS email, Bedrock and Amplify. Local SAM is not a hosted deployment.
 - [ ] Physical phone and screen-reader validation, Lighthouse and final narrated submission with genuine AWS evidence.
+
+## Phase 4 · Passenger journey planner
+
+- [x] Check RailRadar documentation, unauthenticated response, licensing and published Indian Railways schedules.
+- [x] Join real schedules by operating day, station order and time in IST. Rank later timetabled services.
+- [x] Separate timetable planning, manual updates, measured live observations and Demo mode. Add guarded monitoring.
+- [x] Integrate visibility guidance and grounded bilingual explanations.
+- [x] Verify HTTP, desktop, mobile, 49 backend tests, 13 setup cases, production build and both browser suites. Check Open-Meteo and cache behavior.
+- [x] Validate and build the SAM package locally. Exercise seven staged events and add them to the Docker job. See the matching GitHub Actions run for the container results.
+- [x] Update the README, architecture, methodology, data terms, recording guide, verification and disclosure.
+- [ ] Compare two actual running trains with an authorized RailRadar account. The user supplies the key privately on their own machine.

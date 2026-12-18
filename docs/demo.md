@@ -1,20 +1,19 @@
 # Record RailSaathi AI in 2 minutes 40 seconds
 
-Use a 16:9 window, turn off notifications and enlarge the browser enough for the margin to be legible. Start with the English demo. Keep the **Simulation** label visible. Rehearse the five AWS events first and have the results open in another tab. Hide usernames, terminal paths, secrets and account details. Leave 20 seconds of headroom for pauses.
+Open the production build at the printed localhost address. Use a 16:9 window with notifications hidden. Prepare the matching green GitHub Actions SAM job in a second tab, already expanded. Keep account information, terminal paths and credentials off screen. Use a readable zoom and leave 20 seconds for pauses.
 
 ## Shot list and narration
 
-| Time | What to show | Say this |
+| Time | Show | Narrate |
 |---|---|---|
-| 0:00–0:15 | Open the Howrah journey. Point to the two stations and the Simulation label. | “Imagine going home in winter. Your first train is late. You need to know whether you can actually change trains at Howrah. I built RailSaathi to answer that question.” |
-| 0:15–0:32 | Open **Plan journey**. Show both train fields and dates. Choose **Try demo journey**. | “I enter both trains and the dates at the interchange, even across midnight. For this demonstration I’m using a fictional journey from Tatanagar to New Jalpaiguri.” |
-| 0:32–0:48 | Highlight +135, then **Arrive by 19:15**. | “There are 165 minutes between trains. I need 25 minutes to walk and five to board. I have 135 minutes spare. My arrival deadline is 7:15.” |
-| 0:48–1:06 | Click **High risk**. Show −15, then the 20:30 service and its next-day arrival. | “Now add a 150-minute delay. I arrive at 7:30, fifteen minutes too late for my transfer. The first feasible sample train leaves at 8:30, with thirty minutes spare.” |
-| 1:06–1:24 | Under **Transfer needs**, choose **Wheelchair**. Point to 50 required, −35 and +10. | “With wheelchair assistance I allow twenty extra minutes. The original transfer is now thirty-five minutes short. The later train still works on paper, with just ten minutes left. Assistance needs confirmation.” |
-| 1:24–1:45 | Click **Dense fog**, **Stop updates**, then **Restore feed**. Show the warning and the returning options. Open the bell, then close. | “Fog alone doesn’t tell me how late a train is. After thirty-five minutes of silence, RailSaathi withholds recommendations. When updates return, it recalculates. The bell shows what changed.” |
-| 1:45–2:02 | Expand the sensitivity explanation. Switch to **हिंदी**. Open **साथी से पूछें** and choose the first question. | “I can explore how timing errors affect the result across five thousand trials. The trials use assumptions and can’t predict my actual odds. I can also read the reasoning in Hindi.” |
-| 2:02–2:30 | Show the SAM job below. Zoom into the command and the five output lines, especially Outage and Restored. | “Here’s the same calculation running through AWS SAM CLI. It builds my Python Lambda and invokes it locally in Docker with API Gateway events. The five cases match the interface, including the outage. Scheduled monitoring and SNS are defined in the template and remain off.” |
-| 2:30–2:40 | Return to RailSaathi. Close the dialog, switch to **EN** and point to the later train. | “Now I know when to ask for help, which service to check next, and when the information is too old to trust.” |
+| 0:00–0:16 | Open the planner. Show the timetable source, Bhubaneswar to Patna and 19 Dec 2026. | “When fog delays my train, a platform change becomes a decision. How late can I arrive and still catch the next train? I built RailSaathi to help answer that in English and Hindi.” |
+| 0:16–0:34 | Enter 12074 and 12023, choose **Find connections**, then **Check transfer**. | “These services are from the published 2026 timetable. RailSaathi finds their shared stop at Howrah. The times are scheduled. I still need current railway updates.” |
+| 0:34–0:51 | Point to 85, 30, +55, then **Arrive by 13:35**. | “I have eighty-five minutes on paper. With my walking time and a boarding buffer, I need thirty. For a two-oh-five departure, my latest arrival is one thirty-five.” |
+| 0:51–1:10 | Click **Enter delays**. Enter 70 for train one. Leave the second delay at zero. Submit and point to 13005. | “Here I enter a hypothetical seventy-minute delay manually. Now I am fifteen minutes short. A later scheduled train reaches Patna the next morning. I still have to confirm that it runs and that I can board.” |
+| 1:10–1:27 | Open **Ask Saathi → Time remaining?**, close, then **Find trains → Try demo**. Select **High risk** and **Wheelchair**. | “The assistant uses the same deadline. Now I am switching into a separate, fictional demo. Wheelchair assistance adds twenty minutes to the transfer budget.” |
+| 1:27–1:50 | Click **Dense fog**, **Stop updates**, then **Restore feed**. Switch to **हिंदी**. | “Fog alone cannot tell us how late a train will be. When reports go stale the app withdraws recommendations. Fresh information restores them. A separate sensitivity check runs five thousand illustrative trials. It cannot predict my actual odds.” |
+| 1:50–2:25 | Switch to the SAM log. Zoom in on the invocation and the two timetable lines. Point to Outage and Restored. | “The same Python handler runs through AWS SAM CLI in local Docker containers on GitHub Actions. Here are the eighty-five minutes at Howrah and the fifty-five-minute margin. These other events test disruption and recovery. DynamoDB, scheduled monitoring and SNS are prepared in the template. I have not deployed them.” |
+| 2:25–2:40 | Return to RailSaathi. Switch to EN and show the alternatives and their warning. | “The passenger gets a deadline, a later service to investigate, and a clear warning when the data is too old. That is the decision I want to make easier.” |
 
 ## Show AWS without deploying
 
@@ -29,6 +28,6 @@ sam build --template infrastructure/template.yaml --region ap-south-1
 python infrastructure/smoke.py --sam --sequence
 ```
 
-If Docker is unavailable, show the [actual SAM job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50289397099/job/155115430928). Expand **Stage and validate** and **Run Lambda in Docker without deployment**. Search the log for “first alternative”. Show the SAM invocation command, then scroll through the five verdicts. Say that this ran on the GitHub Actions runner. Do not show a direct Python invocation as evidence of SAM. No hosted cloud claim is needed.
+If Docker is unavailable, show the [latest successful checks](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) for the Phase 4 commit and select **sam**. Expand **Stage and validate** and **Run Lambda in Docker without deployment**. Search the log for “first alternative”. Show the SAM invocation command, then scroll through five demo verdicts and two timetable assertions. Say that this ran on the GitHub Actions runner. Do not show a direct Python invocation as evidence of SAM. No hosted cloud claim is needed.
 
 For a last rehearsal, play the exported video once muted to check text size, then with audio to check pacing. Verify the duration is under three minutes. Use the [submission checklist](submission.md).

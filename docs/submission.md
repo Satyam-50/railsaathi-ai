@@ -4,11 +4,11 @@
 
 A winter delay at Howrah leaves me with fifteen minutes between trains. Is that enough if I need help changing platforms? What if the last update is half an hour old?
 
-I built RailSaathi AI to answer those questions in English and Hindi. A passenger enters two trains and a personal transfer time. The planner shows the latest arrival that still works, explains the minutes needed for walking, assistance, luggage and boarding, and ranks feasible later departures when a timetable is available. If updates go stale, RailSaathi pauses recommendations. When a fresh observation arrives, it recalculates and records the change.
+I built RailSaathi AI to answer those questions in English and Hindi. A passenger selects two trains by name or number and supplies a personal transfer time. The planner checks operating days and finds shared stops, including changes after midnight. The included 2026 timetable extract covers ten real services across eight stations. The planner shows the latest arrival that still works, explains the minutes needed for walking, assistance, luggage and boarding, and ranks feasible later departures when a timetable is available. If updates go stale, RailSaathi pauses recommendations. When a fresh observation arrives, it recalculates and records the change.
 
 The interactive demo uses a fictional Tatanagar–Howrah–New Jalpaiguri journey. Manual planning works without cloud credentials. The RailRadar adapter requires licensed access and has been tested with fixtures. Weather comes from Open-Meteo when available. A seeded simulation illustrates uncertainty without claiming predictive accuracy.
 
-I used AWS SAM CLI to build and invoke the same Python Lambda locally in Docker. Five events demonstrate normal travel, delay, wheelchair assistance, lost updates and recovery. The template also defines optional monitoring with EventBridge, DynamoDB and SNS. No cloud stack was deployed.
+I used AWS SAM CLI to build and invoke the same Python Lambda locally in Docker. The test sequence covers normal travel, delay, wheelchair assistance, lost updates and recovery, then checks a published Howrah connection and its scheduled margin. The template also defines optional monitoring with EventBridge, DynamoDB and SNS. No cloud stack was deployed.
 
 I used OpenAI ChatGPT and Codex for implementation, translation, design review, testing and documentation.
 
@@ -17,7 +17,7 @@ I used OpenAI ChatGPT and Codex for implementation, translation, design review, 
 | Criterion | Evidence to show | Remaining gap |
 |---|---|---|
 | Idea and impact | A 15-minute connection turns into a 35-minute shortfall with assistance. | Validate walking assumptions with passengers and station staff. |
-| Built on AWS | Real SAM build and five local Lambda invocations. Show the matching UI and terminal results. | Scheduled monitoring and email are proposed hosted integrations. Do not claim observed delivery. |
+| Built on AWS | Show the matching successful SAM build and local Lambda invocations in Actions. Show the matching UI and terminal results. | Scheduled monitoring and email are proposed hosted integrations. Do not claim observed delivery. |
 | Design and usability | One-click demo, deadline, Hindi, high-contrast states and keyboard controls. | Rehearse on a physical phone and verify with a screen reader. |
 | Execution | Browser requests, overnight rollover, stale recovery, provider failure, numerical checks and CI. | Obtain licensed railway access before describing live end-to-end capability. |
 | Demo video | [Timed script and shot list](demo.md) includes real AWS tooling. | Record, narrate and verify the final cut. |

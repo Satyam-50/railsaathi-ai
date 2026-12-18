@@ -19,3 +19,9 @@ Only direct departures after the expected onward departure and at or after passe
 The unit suite compares each simulated fraction against numerical integration. At a given walking adjustment x, the chance of fitting the transfer under the assumed noise model is the standard normal cumulative probability at (margin − x) / spread. The test averages that quantity over 1,000 midpoint samples of the uniform walking adjustment, with the same one-minute floor. It checks 18 combinations of three margins, two walking times and three freshness bands within 2.5 percentage points. This checks implementation consistency only. No observed train outcomes are used.
 
 The freshness bands use completed minutes. At ages 0–4, 5–14 and 15–30 the spread is 5, 10 and 20 minutes respectively. At 31 or more, or when no reading exists, the model returns no count. Simulation and manual inputs cannot establish actual railway running status.
+
+## Scheduled connections
+
+A timetable gives the planned interval and the latest arrival compatible with the selected transfer time. It does not constitute an observation. Scheduled results therefore have a separate Timetable quality label and no sensitivity count. A manual delay uses its entry time. A late, conflicting or missing live update suppresses the active verdict. This prevents a delayed connection from silently switching back to the scheduled margin.
+
+For a selected pair, later services depart the same interchange for the chosen destination. The search includes the scheduled onward day and next day. Keep departures strictly after the adjusted onward time and no earlier than inbound arrival plus the transfer requirement. Sort feasible departures by departure time, then arrival time and train name. Display at most five. The same number on another date is a distinct service. All times are scheduled unless the two selected trains have validated observations or the user has entered delays.
