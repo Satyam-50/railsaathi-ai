@@ -30,7 +30,7 @@ def alternatives(j, ready, services=()):
             if d >= ready and d > instant(j["departure"]) + timedelta(minutes=j["onward"]):
                 options.append(dict(name=name, departure=d.isoformat(), arrival=a.isoformat(),
                                     margin=int((d-ready).total_seconds()/60)))
-    if j["mode"] == "Live":
+    if j["mode"] != "Simulation":
         from datetime import datetime
         onward = instant(j["departure"]) + timedelta(minutes=j["onward"])
         for service in services:
@@ -49,11 +49,12 @@ def calculate(j, services=()):
     extra = {"Standard": 0, "Senior": 10, "Wheelchair": 20}[j["pace"]]
     needed = j["walk"] + extra + 5 * (1 + j["bags"] + j["kids"])
     margin = available - needed
-    quality = freshness(j["age"])
+    scheduled = j["mode"] == "Timetable"
+    quality = "Timetable" if scheduled else freshness(j["age"])
     uncertain = quality in ("Missing", "Stale")
     rng = Random(42)
     spread = {"Fresh": 5, "Reduced": 10, "Unreliable": 20}.get(quality)
-    catches = None if uncertain else sum(
+    catches = None if uncertain or scheduled else sum(
         margin + rng.gauss(0, spread) >= max(1 - j["walk"], rng.uniform(-3, 6)) for _ in range(5000))
     cutoff = departure - timedelta(minutes=needed)
     return dict(cutoff=cutoff.isoformat(), assistance=extra, spread=spread,

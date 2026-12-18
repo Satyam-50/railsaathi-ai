@@ -8,6 +8,7 @@ from backend.models.catalog import STATIONS, TRAINS, validate
 from backend.providers.feeds import latest, weather, station_search
 from backend.providers.config import secret
 from backend.risk_engine.core import calculate
+from backend.services import planner
 from backend.services.assistant import explain
 from backend.services.monitor import transition
 from backend.services.store import get, save
@@ -15,13 +16,23 @@ from backend.services.store import get, save
 
 def resolve(trip, details=None):
     validate(trip)
+    if "catalog" in trip:
+        selection = planner.validate_selection(trip)
+        if details is not None:
+            details["selection"] = selection
     if trip["mode"] == "Live":
-        return latest(trip, details=details)
+        trip = latest(trip, details=details)
     if trip["mode"] == "Manual" and "stamp" in trip:
         stamp = trip["stamp"]
         if type(stamp) is not int or not 0 < stamp <= int(time.time()*1000) + 60000:
             raise ValueError
-        return dict(trip, age=max(0, (int(time.time()*1000)-stamp)//60000))
+        trip = dict(trip, age=max(0, (int(time.time()*1000)-stamp)//60000))
+    if ("catalog" in trip and details is not None and
+            (trip["mode"] == "Timetable" or trip["age"] is not None and trip["age"] <= 30)):
+        try:
+            details["services"] = planner.later(trip)
+        except ConnectionError:
+            details["alternativesUnavailable"] = True
     return trip
 
 
@@ -32,6 +43,14 @@ def route(method, path, body, headers, query):
         q = query.get("q","").casefold()
         if len(q) > 60:
             raise ValueError
+        if path == "/planner":
+            configured = os.getenv("RAIL_PROVIDER") == "railradar" and bool(
+                os.getenv("RAILRADAR_API_KEY") or os.getenv("RAIL_PARAMETER"))
+            return dict(railradar=configured, edition=planner.BOOK["edition"], sources=planner.BOOK["sources"],
+                        trains=[dict(number=s["number"], name=s["name"], stops=list(s["stops"]))
+                                for s in planner.LOCAL.values()])
+        if path == "/trains/search":
+            return dict(source="RailRadar", trains=planner.search(q, "hi" if query.get("lang") == "hi" else "en"))
         if path == "/stations/search":
             if not 2 <= len(q.strip()) <= 40:
                 raise ValueError
@@ -57,6 +76,8 @@ def route(method, path, body, headers, query):
                 details = {}
                 return calculate(resolve(item["trip"], details), details.get("services", ()))["options"]
     if method == "POST":
+        if path == "/connections":
+            return dict(connections=planner.connections(body))
         if path == "/assistant/explain":
             if body.get("q") not in ("Why this risk?", "Next train?", "Wheelchair transfer?", "Time remaining?"):
                 raise ValueError
@@ -88,6 +109,9 @@ def route(method, path, body, headers, query):
                 transition(item,r,now)
                 save(item)
                 return item
+            for key in ("selection", "issue", "alternativesUnavailable"):
+                if key in details:
+                    r[key] = details[key]
             if body["mode"]=="Live":
                 r["latest"] = body
                 r["provider"] = details["provider"]

@@ -48,5 +48,20 @@
     "Lucknow",
     26.83,
     80.92
+  ],
+  "BBS": [
+    "Bhubaneswar",
+    20.27,
+    85.84
+  ],
+  "BBN": [
+    "Barbil",
+    22.11,
+    85.39
+  ],
+  "DDU": [
+    "Pt. Deen Dayal Upadhyaya Jn",
+    25.28,
+    83.12
   ]
 }

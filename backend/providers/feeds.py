@@ -1,4 +1,5 @@
 """Provider adapters. Cache only validated observations, never an error payload."""
+from collections import deque
 import json
 import math
 import os
@@ -16,10 +17,41 @@ from backend.models.catalog import IST, STATIONS, instant
 
 cache = {}
 rail_lock = Lock()
-weather_locks = {code: Lock() for code in STATIONS}
+weather_locks = [Lock() for _ in range(32)]
 WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
 WEATHER_TTL = 600
 MAX_FALLBACK = 1800
+
+
+class Quota:
+    """Conservative single-process budget, including retries. The provider is authoritative."""
+    def __init__(self):
+        self.requests = deque()
+        self.blocked_until = 0
+        self.lock = Lock()
+
+    def take(self):
+        with self.lock:
+            now = time.monotonic()
+            while self.requests and now - self.requests[0] >= 60:
+                self.requests.popleft()
+            if len(self.requests) >= 30 or now < self.blocked_until:
+                raise ConnectionError
+            self.requests.append(now)
+
+    def update(self, headers, limited=False):
+        delay = 0
+        if limited or headers.get("X-RateLimit-Remaining-Min") == "0":
+            retry = headers.get("Retry-After", "")
+            delay = max(60, int(retry)) if retry.isdecimal() else 60
+        if headers.get("X-RateLimit-Remaining-Month") == "0":
+            delay = 86400
+        if delay:
+            with self.lock:
+                self.blocked_until = max(self.blocked_until, time.monotonic() + delay)
+
+
+quota = Quota()
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -28,13 +60,15 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def fetch(url, params, headers=None, timeout=5):
+def fetch(url, params, headers=None, timeout=8):
     parts = urlsplit(url)
     if (parts.scheme != "https" or not parts.hostname or parts.username is not None
             or parts.query or parts.fragment):
         raise ValueError
     request = Request(url + "?" + urlencode(params), headers=headers or {})
     with build_opener(NoRedirect).open(request, timeout=timeout) as response:
+        if parts.hostname == "api.railradar.in":
+            quota.update(response.headers)
         limit = 1024 * 1024 if headers else 65536
         payload = response.read(limit + 1)
         if len(payload) > limit:
@@ -55,9 +89,13 @@ def provider():
 
     def request(endpoint, params):
         for attempt in range(2):
+            if mode == "railradar":
+                quota.take()
             try:
-                return fetch(endpoint, params, {"Authorization": "Bearer " + token}, timeout=1.25)
+                return fetch(endpoint, params, {"Authorization": "Bearer " + token}, timeout=2.5 if mode == "railradar" else 1.25)
             except (OSError, HTTPException) as exc:
+                if mode == "railradar" and isinstance(exc, HTTPError):
+                    quota.update(exc.headers or {}, exc.code == 429)
                 if attempt or isinstance(exc, HTTPError) and exc.code not in (502, 503, 504):
                     raise
                 time.sleep(0.1)
@@ -93,6 +131,7 @@ def latest(j, stored=None, details=None):
         if stored and stored.get("age") is not None and (not old or stored["stamp"] > old["stamp"]):
             old = {k: stored[k] for k in ("stamp", "delay", "onward")}
         reused = True
+        problem = old.get("problem") if old else None
         if not old or time.monotonic() - old.get("fetched", -100) >= 30:
             try:
                 service = provider()
@@ -104,31 +143,40 @@ def latest(j, stored=None, details=None):
                         or min(stamps) != stamp or
                         any(type(data[k]) is not int or not 0 <= data[k] <= 2880 for k in ("delay", "onward"))):
                     raise ValueError
+                reused = False
                 if old:
                     previous = old.get("stamps")
                     # One leg may advance while the older leg still sets freshness.
                     # Never rewrite a frozen observation.
                     if not previous and stamp <= old["stamp"]:
                         raise ValueError
-                    if previous and (stamps == previous or any(
+                    if previous and any(
                             t < last or (t == last and data[k] != old[k])
-                            for t, last, k in zip(stamps, previous, ("delay", "onward")))):
+                            for t, last, k in zip(stamps, previous, ("delay", "onward"))):
+                        problem = "conflict"
                         raise ValueError
+                    reused = stamps == previous
+                problem = None
                 old = dict(delay=data["delay"], onward=data["onward"], stamp=stamp, stamps=stamps,
                            fetched=time.monotonic(), source=service.name)
                 remember(key, old)
-                reused = False
             except InvalidRun:
                 cache.pop(key, None)
                 raise ConnectionError from None
             except FAILURES:
-                pass
+                problem = problem or "missing"
+                if old:
+                    old["problem"] = problem
         if not old:
             raise ConnectionError
         age = max(0, (int(time.time()*1000)-old["stamp"])//60000)
+        if problem:
+            age = None
         if details is not None:
+            if problem:
+                details["issue"] = problem
             details["provider"] = old.get("source", "Stored")
-            if age <= 30 and old.get("source") == "RailRadar":
+            if "catalog" not in j and age is not None and age <= 30 and old.get("source") == "RailRadar":
                 if "services" not in old:
                     try:
                         old["services"] = provider().timetable(params)
@@ -168,10 +216,16 @@ def parse_weather(result, now):
 
 
 def weather(code):
-    if code not in STATIONS:
-        return dict(status="unavailable")
-    _, lat, lon = STATIONS[code]
-    with weather_locks[code]:
+    coords = STATIONS.get(code)
+    if coords:
+        _, lat, lon = coords
+    else:
+        # Only provider-resolved stops can extend the local weather catalogue.
+        saved = cache.get(("geo", code))
+        if not saved or time.monotonic() - saved[0] >= 3600:
+            return dict(status="unavailable")
+        lat, lon = saved[1]
+    with weather_locks[hash(code) % len(weather_locks)]:
         now = time.time()
         old = cache.get(code)
         if old and now - old[0] < WEATHER_TTL:
@@ -182,7 +236,7 @@ def weather(code):
                 current="temperature_2m,relative_humidity_2m,visibility,weather_code",
                 hourly="temperature_2m,visibility", forecast_hours=5))
             data = parse_weather(result, time.time())
-            cache[code] = time.time(), data
+            remember(code, (time.time(), data))
             return dict(data, status="fresh")
         except FAILURES:
             if old and now - old[0] <= MAX_FALLBACK:

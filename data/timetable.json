@@ -1,0 +1,19 @@
+{
+  "edition": 2026,
+  "sources": [
+    "https://rb.indianrailways.gov.in/uploads/directorate/coaching/TAG_2026/Janshatabdi_Exp.pdf",
+    "https://rb.indianrailways.gov.in/uploads/directorate/coaching/TAG_2026/12.pdf"
+  ],
+  "services": [
+    ["12074", "Bhubaneswar – Howrah Jan Shatabdi", "1234567", [["BBS", null, "06:00"], ["HWH", "12:40", null]]],
+    ["12073", "Howrah – Bhubaneswar Jan Shatabdi", "1234567", [["HWH", null, "13:25"], ["BBS", "20:00", null]]],
+    ["12024", "Patna – Howrah Jan Shatabdi", "123456", [["PNBE", null, "05:30"], ["HWH", "13:25", null]]],
+    ["12023", "Howrah – Patna Jan Shatabdi", "123456", [["HWH", null, "14:05"], ["PNBE", "22:20", null]]],
+    ["12022", "Barbil – Howrah Jan Shatabdi", "1234567", [["BBN", null, "13:45"], ["HWH", "21:00", null]]],
+    ["12021", "Howrah – Barbil Jan Shatabdi", "1234567", [["HWH", null, "06:20"], ["BBN", "13:20", null]]],
+    ["13005", "Howrah – Amritsar Mail", "1234567", [["HWH", null, "19:15"], ["PNBE", "03:33", "03:40", 2], ["DDU", "08:00", "08:10", 2], ["BSB", "09:15", "09:25", 2], ["LKO", "15:20", "15:30", 2]]],
+    ["13009", "Doon Express", "1234567", [["HWH", null, "20:25"], ["DDU", "09:35", "09:45", 2], ["BSB", "11:00", "11:10", 2], ["LKO", "20:25", "20:35", 2]]],
+    ["12331", "Himgiri Express", "256", [["HWH", null, "23:55"], ["PNBE", "10:08", "10:15", 2], ["DDU", "13:40", "13:50", 2], ["BSB", "14:40", "14:48", 2], ["LKO", "19:20", null, 2]]],
+    ["18103", "Jallianwala Bagh Express", "13", [["TATA", null, "20:30"], ["DDU", "06:55", "07:05", 2], ["BSB", "08:00", "08:10", 2]]]
+  ]
+}

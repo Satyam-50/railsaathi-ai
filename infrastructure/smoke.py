@@ -51,10 +51,28 @@ def rehearse(use_sam, sequence):
             detail = f"margin {margin:+} min | first alternative {option:+} min"
         print(f"{label:11} | {risk['risk']:11} | {detail}", flush=True)
 
+    if sequence:
+        event["path"] = "/api/connections"
+        event["body"] = json.dumps(dict(catalog="tag", boardDate="2026-12-19", source="BBS", dest="PNBE"))
+        result = invoke(event, use_sam)
+        assert result["statusCode"] == 200, result
+        row = json.loads(result["body"])["connections"][0]
+        assert (row["first"], row["via"], row["second"], row["available"]) == ("12074","HWH","12023",85)
+        print("Timetable   | 12074 to 12023 at HWH | 85 min scheduled", flush=True)
+        plan = {k:row[k] for k in ("source","via","dest","first","second","arrival","departure","boardDate","catalog")}
+        event["path"] = "/api/risk/calculate"
+        event["body"] = json.dumps(dict(trip, **plan, mode="Timetable", age=None, delay=0, onward=0))
+        result = invoke(event, use_sam)
+        assert result["statusCode"] == 200, result
+        risk = json.loads(result["body"])
+        assert risk["catches"] is None and risk["margin"] == 55
+        assert risk["options"][0]["name"].startswith("13005")
+        print("Scheduled   | +55 min | first later train 13005", flush=True)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--sam", action="store_true", help="Run SAM local invoke in Docker")
-    parser.add_argument("--sequence", action="store_true", help="Run all five demo events")
+    parser.add_argument("--sequence", action="store_true", help="Run demo and published timetable events")
     args = parser.parse_args()
     rehearse(args.sam, args.sequence)

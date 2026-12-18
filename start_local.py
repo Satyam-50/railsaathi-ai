@@ -1,5 +1,6 @@
 """Start RailSaathi locally, verify the API, then open the browser."""
 import argparse
+import getpass
 import json
 import os
 import errno
@@ -60,10 +61,31 @@ def listen(port):
         return DesktopServer(("127.0.0.1", 0), Server)
 
 
-def run(open_browser=True, port=8080, check=False):
+def connect_railradar():
+    """An explicit, local opt-in. Never persist or print the provider key."""
+    from backend.services.planner import search
+    if not sys.stdin.isatty():
+        sys.exit("Use a private interactive terminal for --live.")
+    token = getpass.getpass("RailRadar API key (hidden, this session only): ").strip()
+    if not token or not token.isascii() or not token.isprintable():
+        sys.exit("No usable key. Start without --live to use the timetable.")
+    os.environ.update(RAIL_PROVIDER="railradar", RAILRADAR_API_KEY=token)
+    try:
+        hits = search("12074", "en")
+        if not any(hit["number"] == "12074" for hit in hits):
+            raise ConnectionError
+    except ConnectionError:
+        local_environment()
+        sys.exit("RailRadar lookup failed. Check key, network and quota. Start without --live for offline planning.")
+    print("RailRadar train lookup verified. Running updates still require two observed trains.")
+
+
+def run(open_browser=True, port=8080, check=False, live=False):
     if not (STATIC / "index.html").is_file():
         sys.exit("Build the frontend first or run Start-RailSaathi.cmd.")
     local_environment()
+    if live:
+        connect_railradar()
     with listen(port) as server:
         base = f"http://127.0.0.1:{server.server_port}"
         worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -96,10 +118,11 @@ def run(open_browser=True, port=8080, check=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true", help="Privately connect a RailRadar key for this session")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--check", action="store_true", help="Probe over real HTTP and exit")
     parser.add_argument("--port", type=int, default=8080, help="Preferred port, 0 for automatic selection")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port between 0 and 65535.")
-    run(not args.no_browser, args.port, args.check)
+    run(not args.no_browser, args.port, args.check, args.live)

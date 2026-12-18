@@ -18,10 +18,15 @@ def instant(value):
 
 def validate(j):
     allowed = {"mode", "source", "via", "dest", "first", "second", "arrival", "departure",
-               "delay", "onward", "walk", "pace", "bags", "kids", "age", "stamp", "fog", "cached"}
+               "delay", "onward", "walk", "pace", "bags", "kids", "age", "stamp", "fog", "cached", "catalog", "boardDate"}
     if set(j) - allowed or ("stamp" in j and type(j["stamp"]) is not int):
         raise ValueError
-    if j["mode"] not in ("Simulation", "Manual", "Live"):
+    if j["mode"] not in ("Simulation", "Manual", "Live", "Timetable"):
+        raise ValueError
+    if ("catalog" in j or "boardDate" in j or j["mode"] == "Timetable") and (
+            j.get("catalog") not in ("tag", "railradar") or "boardDate" not in j or j["mode"] == "Simulation"):
+        raise ValueError
+    if j["mode"] == "Timetable" and (j["delay"] or j["onward"] or j["age"] is not None):
         raise ValueError
     route = [j[k] for k in ("source", "via", "dest")]
     if len(set(route)) != 3 or not all(isinstance(s, str) and re.fullmatch(r"[A-Z0-9]{1,10}", s)

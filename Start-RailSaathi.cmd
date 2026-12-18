@@ -19,7 +19,12 @@ if not exist "frontend\out\index.html" (
   popd
 )
 if /I "%~1"=="--check" goto check
+if /I "%~1"=="--live" goto live
 python -u start_local.py
+if errorlevel 1 goto failure
+exit /b 0
+:live
+python -u start_local.py --live
 if errorlevel 1 goto failure
 exit /b 0
 :check

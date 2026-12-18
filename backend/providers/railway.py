@@ -57,6 +57,44 @@ class RailRadar:
                 if s.get("isActive") is True and re.fullmatch(r"[A-Z0-9]{1,10}", s["code"])
                 and isinstance(s["name"], str)]
 
+    def trains(self, query, lang):
+        rows = self.get("/lookup/search/trains", q=query, lang=lang, limit=10)
+        return [dict(number=r["number"], name=r["name"][:120], source=r["source"], dest=r["dest"])
+                for r in rows[:10] if re.fullmatch("[0-9A-Z]{3,10}", r["number"])]
+
+    def schedule(self, number):
+        required(re.fullmatch("[0-9A-Z]{3,10}", number))
+        data = self.get("/trains/" + number, haltsOnly="true")
+        train = data["train"]
+        required(train["number"] == number and train["runDays"])
+        week = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        days = {week.index(day) + 1 for day in train["runDays"]}
+        stops = {}
+        sequence = 0
+        for s in data["route"]:
+            if not s["isHalt"]:
+                continue
+            station = s["station"]
+            code = station["code"]
+            required(s["sequence"] > sequence and re.fullmatch("[A-Z0-9]{1,10}", code))
+            sequence = s["sequence"]
+            # Repeated stations are ambiguous without a ticket stop index.
+            required(code not in stops)
+            stop = dict(name=station["name"][:100])
+            lat, lon = station.get("lat"), station.get("lng")
+            if (type(lat) in (int, float) and 6 <= lat <= 38 and
+                    type(lon) in (int, float) and 67 <= lon <= 98):
+                stop["coords"] = (lat, lon)
+            for kind in ("arrival", "departure"):
+                if s.get(kind):
+                    day = s[kind+"Day"]
+                    required(type(day) is int and 1 <= day <= 10)
+                    instant("2000-01-01T" + s[kind])
+                    stop[kind] = (s[kind], day)
+            stops[code] = stop
+        required(len(stops) >= 2)
+        return dict(number=number, name=train["name"][:120], days=days, stops=stops)
+
     def leg(self, j, rows, first):
         kind = "arrival" if first else "departure"
         number = j["first" if first else "second"].strip().upper()
