@@ -2,6 +2,7 @@
 import json
 import os
 import subprocess
+import time
 import sys
 from pathlib import Path
 from urllib.request import Request, build_opener, ProxyHandler
@@ -11,12 +12,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def network(base):
     client = build_opener(ProxyHandler({}))
+    started = time.perf_counter()
     with client.open(base + "/api/health", timeout=5) as response:
         assert json.load(response)["ok"]
     event = json.loads((ROOT / "infrastructure/event.json").read_text())
     request = Request(base + event["path"], event["body"].encode(), event["headers"])
     with client.open(request, timeout=5) as response:
         assert json.load(response)["margin"] == -15
+    print(f"HTTP health + simulation {1000*(time.perf_counter()-started):.1f} ms",flush=True)
     print("HTTP GET health and POST simulation passed", flush=True)
 
 
@@ -30,6 +33,7 @@ def browser_test(base):
         errors, requests = [], []
         page.on("pageerror",lambda e: errors.append(str(e)))
         page.on("response",lambda r: requests.append((r.url.removeprefix(base),r.status)))
+        started = time.perf_counter()
         page.goto(base)
         loc = page.locator
         status = loc(".status h3")
@@ -55,6 +59,7 @@ def browser_test(base):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
         risk("Comfortable")
+        print(f"Navigation to first verdict {1000*(time.perf_counter()-started):.1f} ms", flush=True)
         fits()
         expect(metrics.nth(2)).to_have_text("+135 min")
         click("Journey")
@@ -229,7 +234,7 @@ if __name__ == "__main__":
     # Do not use a developer's live credentials or make paid calls in acceptance tests.
     env = {k:v for k,v in os.environ.items() if k not in
            ("RAIL_URL","RAIL_TOKEN","BEDROCK_MODEL","MONITOR_TOKEN","TABLE")}
-    proc = subprocess.Popen([sys.executable,"serve.py","0"],cwd=ROOT,env=env,
+    proc = subprocess.Popen([sys.executable,"-u","start_local.py","--port","0","--no-browser"],cwd=ROOT,env=env,
                             stdout=subprocess.PIPE,text=True)
     try:
         url = proc.stdout.readline().strip().split()[-1]

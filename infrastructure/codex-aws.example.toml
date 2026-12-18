@@ -1,0 +1,24 @@
+# Reference only. Do not overwrite your Codex config or duplicate an existing aws-mcp entry.
+# The proxy can use an existing session even with --skip-auth. Review the tools allowlist.
+[mcp_servers.aws-mcp]
+command = "uvx"
+args = [
+  "mcp-proxy-for-aws-cli@latest",
+  "https://aws-mcp.us-east-1.api.aws/mcp",
+  "--metadata", "AWS_REGION=ap-south-1",
+  "--skip-auth",
+]
+startup_timeout_sec = 100
+enabled_tools = [
+  "aws___search_documentation",
+  "aws___read_documentation",
+  "aws___retrieve_skill",
+  "aws___list_regions",
+  "aws___get_regional_availability",
+]
+
+[mcp_servers.aws-mcp.env]
+AWS_REGION = "ap-south-1"
+AWS_DEFAULT_REGION = "ap-south-1"
+# Replace with the dedicated browser-login profile before enabling authenticated access.
+AWS_MCP_PROXY_PROFILES = "railsaathi"

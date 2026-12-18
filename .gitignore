@@ -41,3 +41,7 @@ next-env.d.ts
 infrastructure/package/
 preview.png
 samconfig.toml
+.codex/config.toml
+.mcp.json
+*.msi
+.aws-toolkit/
