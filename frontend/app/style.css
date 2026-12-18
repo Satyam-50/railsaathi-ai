@@ -682,3 +682,29 @@ input[type=range] { min-height: 24px; margin-top: 6px; }
   .foot button { padding: 5px 0; }
   .status h3 { letter-spacing: -.4px; }
 }
+
+.searchFields { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap:16px; row-gap:12px; }
+.searchFields label { margin:0; }
+.searchFields > div, .searchFields input, .searchFields select { min-width:0; }
+.searchFields .lookup { margin:0; }
+.searchFields .match { display:block; width:100%; padding:8px; text-align:left; margin-top:3px; }
+.searchGrid .primary { min-height:46px; padding-inline:22px; }
+.searchGrid .pairs { grid-column:1/-1; margin-top:0; scroll-margin-top:20px; }
+.pairs:focus { outline:2px solid var(--blue); outline-offset:2px; }
+.pairs article { display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding:18px 0; }
+.pairs article p { margin:4px 0; font-variant-numeric:tabular-nums; }
+.pairs article strong { display:block; padding:8px 12px; margin:8px 0; border-left:3px solid var(--blue); background:var(--bg); }
+.searchGrid .coverage { font-size:14px; }
+.searchGrid button:disabled { opacity:.65; cursor:default; }
+.actions { flex-wrap:wrap; }
+.leg div, .option strong { overflow-wrap:anywhere; min-width:0; }
+.searchHero .meta { max-width:52%; }
+@media(max-width:820px) {
+  .searchHero .meta {max-width:100%}
+  .searchGrid .pairs {margin-top:18px}
+}
+@media(max-width:580px) {
+  .searchFields {grid-template-columns:minmax(0,1fr)}
+  .pairs article {align-items:stretch; flex-direction:column}
+  .searchGrid .primary {width:100%}
+}

@@ -1,6 +1,9 @@
 import { names } from "./api";
 
 const stations: Record<string, string> = {
+  BBS: "भुवनेश्वर",
+  BBN: "बड़बिल",
+  DDU: "पं. दीन दयाल उपाध्याय जं.",
   TATA: "टाटानगर",
   HWH: "हावड़ा",
   NJP: "न्यू जलपाईगुड़ी",
@@ -27,6 +30,17 @@ const words: Record<string, string> = {
   Missing: "जानकारी नहीं",
   Simulation: "सिम्युलेशन",
   Live: "लाइव",
+  Timetable: "समय सारणी",
+  "Bhubaneswar – Howrah Jan Shatabdi": "भुवनेश्वर – हावड़ा जन शताब्दी",
+  "Howrah – Bhubaneswar Jan Shatabdi": "हावड़ा – भुवनेश्वर जन शताब्दी",
+  "Patna – Howrah Jan Shatabdi": "पटना – हावड़ा जन शताब्दी",
+  "Howrah – Patna Jan Shatabdi": "हावड़ा – पटना जन शताब्दी",
+  "Barbil – Howrah Jan Shatabdi": "बड़बिल – हावड़ा जन शताब्दी",
+  "Howrah – Barbil Jan Shatabdi": "हावड़ा – बड़बिल जन शताब्दी",
+  "Howrah – Amritsar Mail": "हावड़ा – अमृतसर मेल",
+  "Doon Express": "दून एक्सप्रेस",
+  "Himgiri Express": "हिमगिरि एक्सप्रेस",
+  "Jallianwala Bagh Express": "जलियाँवाला बाग एक्सप्रेस",
   Manual: "मैनुअल",
   Journey: "यात्रा",
   Alternatives: "विकल्प",
@@ -49,7 +63,7 @@ const words: Record<string, string> = {
 
 export function locale(hi: boolean) {
   const t = (en: string, h: string) => (hi ? h : en);
-  const word = (s: string) => (hi ? (words[s] ?? s) : s);
+  const word = (s: string) => (hi ? s.split(" · ").map(part => words[part] ?? part).join(" · ") : s);
   const station = (s: string) => (hi ? stations[s] : names[s]) || s;
   const date = (s: string) =>
     new Date(s.slice(0, 10) + "T12:00").toLocaleDateString(

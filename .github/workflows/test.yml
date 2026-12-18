@@ -51,7 +51,9 @@ jobs:
         run: python -m pip install playwright==1.66.0 && python -m playwright install chromium
       - name: Exercise real HTTP and browser flows
         run: python tests/browser.py
-      - name: Archive the fictional journey browser captures
+      - name: Test provider controls with isolated fixtures
+        run: python tests/provider_browser.py
+      - name: Archive planner and demo browser captures
         if: success()
         uses: actions/upload-artifact@v4
         with:

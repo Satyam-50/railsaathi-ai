@@ -20,6 +20,7 @@ import {
   Clock3,
 } from "lucide-react";
 import { demo, Trip, Risk, api, clock } from "../services/api";
+import { JourneySearch } from "../components/JourneySearch";
 import { Planner } from "../components/Planner";
 import { TransferWindow } from "../components/TransferWindow";
 import { Lab } from "../components/Lab";
@@ -35,7 +36,7 @@ type Snapshot = {
   cached: boolean;
 };
 export default function Home() {
-  const [p, set] = useState(demo),
+  const [p, set] = useState<Trip>(demo),
     [snapshot, show] = useState<Snapshot>(),
     [error, warn] = useState("");
   const [dialog, open] = useState(""),
@@ -60,9 +61,15 @@ export default function Home() {
       : "RailSaathi AI | Connection planner";
   }, [hi]);
   const [manualFallback, forceManual] = useState(false);
+  const [planning, plan] = useState(true);
+  const [paused, pause] = useState(false);
   const sim = p.mode === "Simulation";
+  const scheduled = p.mode === "Timetable";
   const r = snapshot?.r;
   function change(next: Trip) {
+    plan(false);
+    forceManual(false);
+    pause(false);
     feed.current = null;
     warn("");
     confirmSave("");
@@ -81,24 +88,41 @@ export default function Home() {
   }, [dialog]);
   useEffect(() => {
     const timer = setTimeout(() => {
+      if (new URLSearchParams(location.search).has("demo")) plan(false);
       try {
         const entries: unknown = JSON.parse(localStorage.getItem("trips") || "[]");
         if (Array.isArray(entries)) save(entries.filter((s) =>
           s && typeof s.arrival === "string" && typeof s.departure === "string"
           && typeof s.first === "string" && typeof s.second === "string"
-          && ["Simulation", "Live", "Manual"].includes(s.mode)
+          && ["Simulation", "Live", "Manual", "Timetable"].includes(s.mode)
           && Number.isFinite(s.stamp)).slice(0, 15));
       } catch {
         warn("Browser storage unavailable");
       }
     });
-    const poll = setInterval(() => refresh((n) => n + 1), 60000);
-    return () => {
-      clearTimeout(timer);
-      clearInterval(poll);
-    };
+    return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
+    if (planning || sim || paused || scheduled) return;
+    const deadline = Date.now() + 3600000;
+    const update = () => {
+      if (document.hidden) return;
+      if (p.mode === "Live" && Date.now() >= deadline) {
+        pause(true);
+        show(undefined);
+        return;
+      }
+      refresh(n => n+1);
+    };
+    const poll = setInterval(update, p.mode === "Manual" ? 60000 : 300000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [planning, sim, scheduled, paused, p]);
+  useEffect(() => {
+    if (planning || paused) return;
     let active = true;
     const timer = setTimeout(async () => {
       warn("");
@@ -161,7 +185,7 @@ export default function Home() {
       clearTimeout(timer);
       active = false;
     };
-  }, [p, tick, sim]);
+  }, [p, tick, sim, planning, paused]);
   function persist(list: Trip[]) {
     try {
       localStorage.setItem("trips", JSON.stringify(list));
@@ -194,7 +218,11 @@ export default function Home() {
             );
   const safe = r?.risk === "Comfortable",
     unknown = r?.risk === "Uncertain";
-  const action = unknown
+  const action = scheduled
+    ? t("Based on scheduled times only. Check both trains before travelling.", "केवल निर्धारित समय के आधार पर। यात्रा से पहले दोनों ट्रेनें जाँचें।")
+    : r?.issue === "conflict"
+    ? t("Conflicting railway updates. Confirm both times at the station.", "रेल अपडेट मेल नहीं खाते। दोनों समय की पुष्टि स्टेशन पर करें।")
+    : unknown
     ? t(
         "Refresh your estimates before relying on this transfer.",
         "समय की फिर से जाँच करें।",
@@ -221,7 +249,13 @@ export default function Home() {
     "Saved journeys",
     "How it works",
   ];
+  function goHome() {
+    window.scrollTo(0, 0);
+    window.history.replaceState(null, "", location.pathname);
+    plan(true); show(undefined); open(""); log([]); warn("");
+  }
   function navigate(m: string) {
+    if (planning && m === "Simulator") return change(demo());
     if (m === "Journey") window.scrollTo(0, 0);
     else if (m === "Simulator" && sim)
       document.getElementById("lab")?.scrollIntoView();
@@ -249,6 +283,7 @@ export default function Home() {
         <p>
           {unknown
             ? t("Refresh railway data first.", "पहले रेल डेटा ताज़ा करें।")
+            : r?.alternativesUnavailable ? t("Later services could not be checked. Verify with the railway.", "अगली ट्रेनें नहीं जाँच सके। रेलवे से पुष्टि करें।")
             : sim
               ? t(
                   "No feasible later sample trains.",
@@ -267,8 +302,8 @@ export default function Home() {
               "सीधी ट्रेनें केवल उदाहरण हैं। ",
             )
           : r?.options.length
-            ? t("RailRadar timetable only. Running status of these trains is unverified. ",
-                "केवल RailRadar की समय सारणी। इन ट्रेनों की मौजूदा स्थिति की पुष्टि नहीं हुई है। ")
+            ? t("Timetable only. Running status and seats are unverified. ",
+                "केवल समय सारणी। स्थिति और सीट की पुष्टि नहीं हुई है। ")
             : ""}
         {t(
           "Confirm timetable, ticket validity and seats with the railway.",
@@ -288,13 +323,13 @@ export default function Home() {
             RailSaathi <b>AI</b>
           </strong>
           <div className="links">
-            {menu.map((m, i) => (
+            {menu.map((m, i) => planning && m === "Alternatives" ? null : (
               <button
                 className={(dialog ? m === dialog : i === 0) ? "selected" : ""}
                 key={m}
                 onClick={() => navigate(m)}
               >
-                {hi
+                {planning && m === "Simulator" ? t("Demo mode", "डेमो मोड") : hi
                   ? [
                       "यात्रा",
                       "विकल्प",
@@ -325,11 +360,14 @@ export default function Home() {
         </nav>
       </header>
       <main>
+        {planning ? <JourneySearch hi={hi} choose={change} manual={() => {forceManual(true); open("Plan");}} /> : <>
         <div className="hero">
           <div className="tag">
             {sim ? <FlaskConical /> : <Radio />}
             {sim
               ? t("Simulation mode · Sample data", "सिम्युलेशन · उदाहरण डेटा")
+              : scheduled
+                ? t("Timetable only · No running updates", "समय सारणी · लाइव अपडेट नहीं")
               : p.mode === "Manual"
                 ? t("Manual · Your estimates", "मैनुअल · आपका अनुमान")
                 : !r
@@ -348,10 +386,11 @@ export default function Home() {
             </span>
             <span>
               <CalendarDays />
-              <span suppressHydrationWarning>{date(p.arrival)}</span>
+              <span suppressHydrationWarning>{date(p.boardDate || p.arrival)}</span>
             </span>
           </div>
           <div className="actions">
+            <button onClick={goHome}><TrainFront/>{t("Find trains","ट्रेन खोजें")}</button>
             <button
               className="primary"
               onClick={() => {
@@ -376,7 +415,7 @@ export default function Home() {
         </div>
         <div className="grid">
           <div>
-            {error ? (
+            {paused ? <section role="status">{t("Monitoring paused. Resume for a new reading.", "निगरानी रुकी है। नया अपडेट पाने के लिए शुरू करें।")}</section> : error ? (
               <section role="alert">
                 {failure}{" "}
                 <button
@@ -429,7 +468,7 @@ export default function Home() {
                       {action}
                     </div>
                   </div>
-                  {r.quality !== "Fresh" && (
+                  {!scheduled && r.quality !== "Fresh" && (
                     <p role="alert">
                       {t(
                         "Data quality · " +
@@ -481,7 +520,7 @@ export default function Home() {
                     </button>
                   </div>
                 </section>
-                {!safe && !unknown && <section>{options}</section>}
+                {(!safe || !!p.catalog) && !unknown && <section>{options}</section>}
                 <section>
                   <h2>
                     <Clock3 />
@@ -492,7 +531,9 @@ export default function Home() {
                       <TrainFront />
                       <div>
                         <strong>
-                          {sim
+                          {r.selection
+                            ? (i ? p.second : p.first) + " · " + word(i ? r.selection.secondName : r.selection.firstName)
+                            : sim
                             ? word(i ? p.second : p.first)
                             : i
                               ? p.second
@@ -513,13 +554,14 @@ export default function Home() {
                     </div>
                   ))}
                   <p>
+                    {r.selection && <>{p.source} {date(r.selection.start)} {clock(r.selection.start)} → {p.dest} {date(r.selection.end)} {clock(r.selection.end)} · {t("Timetable","समय सारणी")}<br/></>}
                     {t("Scheduled at", "निर्धारित समय ·")} {station(p.via)} ·{" "}
                     {clock(p.arrival)} → {clock(p.departure)} ·{" "}
                     {sim
                       ? t("Simulated", "सिम्युलेशन")
                       : p.mode === "Manual"
                         ? t("Entered", "दर्ज")
-                        : t("Observed", "अवलोकन")}{" "}
+                        : scheduled ? t("No observation","लाइव समय नहीं") : t("Observed", "अवलोकन")}{" "}
                     {age == null
                       ? "—"
                       : new Date(snapshot?.stamp || p.stamp).toLocaleString(
@@ -541,10 +583,10 @@ export default function Home() {
                   {word(p.mode)} {t("estimates", "अनुमान")}
                 </h2>
                 <p>
-                  {t(
-                    "Confirm times with the railway. Live journeys refresh every minute while open.",
-                    "समय की पुष्टि रेलवे से करें। पेज खुला रहने पर लाइव यात्रा हर मिनट अपडेट होती है।",
-                  )}
+                  {p.catalog && <strong>{p.catalog === "tag" ? "Indian Railways · TAG 2026" : "RailRadar"}<br/></strong>}
+                  {p.mode === "Live" ? t("Both trains need current updates. Checks run every 5 minutes while visible for one hour.", "दोनों ट्रेनों के ताज़ा अपडेट ज़रूरी हैं। खुले पेज पर एक घंटे तक हर 5 मिनट में जाँच होती है।")
+                    : t("Check both trains on NTES and enter the latest delays. Seat availability is unknown.", "NTES पर दोनों ट्रेनें जाँचकर देरी भरें। सीट की जानकारी उपलब्ध नहीं है।")}
+                  {" "}<a href="https://enquiry.indianrail.gov.in/ntes/" target="_blank" rel="noreferrer">NTES ↗</a>
                 </p>
                 <button
                   onClick={() => {
@@ -552,11 +594,17 @@ export default function Home() {
                     open("Plan");
                   }}
                 >
-                  {t("Update estimates", "अनुमान बदलें")}
+                  {scheduled ? t("Enter delays", "देरी भरें") : t("Update estimates", "अनुमान बदलें")}
                 </button>{" "}
-                <button onClick={() => change(demo())}>
+                {p.mode === "Live" && <button onClick={() => { show(undefined); pause(!paused); }}>
+                  {paused ? t("Resume monitoring","निगरानी शुरू करें") : t("Pause monitoring","निगरानी रोकें")}
+                </button>}
+                {p.catalog === "railradar" && p.mode !== "Live" &&
+                  <button onClick={() => change({...p, mode:"Live", age:null})}>{t("Check live status","लाइव स्थिति जाँचें")}</button>}
+                {p.catalog && !scheduled && <button onClick={() => change({...p, mode:"Timetable", age:null, delay:0, onward:0})}>{t("View timetable","समय सारणी देखें")}</button>}
+                {!p.catalog && <button onClick={() => change(demo())}>
                   {t("Try demo journey", "उदाहरण यात्रा देखें")}
-                </button>
+                </button>}
               </section>
             )}
             {alerts && history.length > 1 && (
@@ -566,9 +614,10 @@ export default function Home() {
                 {min} · {t("History", "इतिहास")}
               </button>
             )}
-            <Weather p={p} key={p.mode + p.via} tick={tick} hi={hi} />
+            <Weather p={p} risk={r} key={p.mode + p.via + p.source + p.dest} tick={tick} hi={hi} />
           </div>
         </div>
+        </>}
         <footer>
           RailSaathi AI · {t("Fog Mode", "कोहरा मोड")}{" "}
           <button onClick={() => open("How it works")}>
@@ -588,7 +637,9 @@ export default function Home() {
           <Planner
             hi={hi}
             trip={
-              manualFallback && p.mode === "Live" ? { ...p, mode: "Manual" } : p
+              planning ? demo() : manualFallback
+                ? { ...p, mode:"Manual", catalog:undefined, boardDate:undefined }
+                : scheduled ? { ...p, mode:"Manual" } : p
             }
             submit={change}
           />
@@ -608,7 +659,7 @@ export default function Home() {
                 "इस डिवाइस पर सहेजी गई हैं। निगरानी के लिए यात्रा खोलें।",
               )}
             </p>
-            {p.mode === "Live" && (
+            {!planning && p.mode === "Live" && (
               <>
                 <button
                   onClick={async () => {
@@ -715,8 +766,8 @@ export default function Home() {
             )}
             <p>
               {t(
-                "Simulation uses fictional trains and times. Manual uses your entries. Live needs an authorized provider. Weather outside simulation is supplied by ",
-                "सिम्युलेशन की ट्रेनें और समय काल्पनिक हैं। मैनुअल में आपके आँकड़े और लाइव में अधिकृत सेवा के आँकड़े दिखते हैं। सिम्युलेशन के बाहर मौसम का स्रोत ",
+                "Timetable uses selected published stops or RailRadar schedules. Simulation uses fictional trains and times. Manual uses your entries. Live needs an authorized provider. Weather outside simulation is supplied by ",
+                "समय सारणी में प्रकाशित स्टेशन या RailRadar का समय है। सिम्युलेशन की ट्रेनें और समय काल्पनिक हैं। मैनुअल में आपके आँकड़े और लाइव में अधिकृत सेवा के आँकड़े दिखते हैं। सिम्युलेशन के बाहर मौसम का स्रोत ",
               )}
               <a
                 href="https://open-meteo.com/"

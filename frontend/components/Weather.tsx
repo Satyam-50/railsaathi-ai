@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CloudSun } from "lucide-react";
-import { api, Trip, clock } from "../services/api";
+import { api, Trip, clock, Risk } from "../services/api";
 import { locale } from "../services/locale";
 
 type Forecast = {
@@ -75,37 +75,60 @@ function Conditions({ w, hi }: { w: Reading; hi: boolean }) {
   );
 }
 
+function WeatherAdvice({reading, risk, hi}: {reading: Reading; risk?: Risk; hi: boolean}) {
+  const {t} = locale(hi);
+  if (reading.status === "unavailable" || reading.status === "stale" || !risk)
+    return <p>{t("Check visibility and platform access locally.", "स्थानीय दृश्यता और प्लेटफ़ॉर्म का रास्ता जाँचें।")}</p>;
+  const transfer = Date.parse(risk.arrival);
+  const nearby = [reading, ...reading.hours].filter(h =>
+    Math.abs(Date.parse(("observed" in h ? h.observed : h.time) + "+05:30") - transfer) <= 3600000);
+  if (!nearby.length)
+    return <p>{t("The transfer falls outside this short forecast. Check again closer to arrival.", "इस पूर्वानुमान में यात्रा का समय शामिल नहीं है। पहुँचने से पहले दोबारा जाँचें।")}</p>;
+  if (!nearby.some(h => h.visibility < 1000 || ("code" in h && [45,48].includes(h.code)))) return null;
+  return <p role="status"><strong>{t("Low visibility around your transfer.", "ट्रेन बदलते समय कम दृश्यता की संभावना।")}</strong>{" "}
+    {risk.risk === "Uncertain" || risk.margin < 20 ?
+      t("Check both trains and ask station staff about a later option.", "दोनों ट्रेनें जाँचें और स्टेशन कर्मियों से अगले विकल्प के बारे में पूछें।") :
+      t("Recheck the platform and leave extra walking time.", "प्लेटफ़ॉर्म फिर से जाँचें और पैदल चलने के लिए समय रखें।")}</p>;
+}
+
 export function Weather({
   p,
+  risk,
   hi,
   tick,
 }: {
   p: Trip;
+  risk?: Risk;
   hi: boolean;
   tick: number;
 }) {
   const { t, station } = locale(hi);
   const [reading, report] = useState<Reading>();
+  const [retry, refresh] = useState(0);
+  const [code, change] = useState(p.via);
   const sim = p.mode === "Simulation";
   useEffect(() => {
     if (sim) return;
     let active = true;
-    api<Reading>("/weather/" + p.via)
+    const load = () => api<Reading>("/weather/" + code)
       .then((w) => {
         if (active) report(w);
       })
       .catch(() => {
         if (active) report({ status: "unavailable" });
       });
+    void load();
+    const timer = setInterval(() => { if (!document.hidden) void load(); }, 600000);
     return () => {
       active = false;
+      clearInterval(timer);
     };
-  }, [sim, p.via, tick]);
+  }, [sim, code, tick, retry]);
   return (
     <section aria-label={t("Weather", "मौसम")}>
       <h2>
         <CloudSun />
-        {station(p.via)} · {t("Weather", "मौसम")}
+        {station(code)} · {t("Weather", "मौसम")}
       </h2>
       {sim ? (
         <p>
@@ -121,6 +144,10 @@ export function Weather({
         </p>
       ) : (
         <>
+          <div className="chips">{[p.source,p.via,p.dest].map(s =>
+            <button type="button" key={s} aria-pressed={code === s}
+              onClick={() => {if (s !== code) {report(undefined); change(s);}}}>{s}</button>)}</div>
+          {code === p.via && reading && <WeatherAdvice reading={reading} risk={risk} hi={hi} />}
           <p>
             <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
               Open-Meteo
@@ -132,7 +159,11 @@ export function Weather({
             )}
           </p>
           {reading ? (
-            <Conditions w={reading} hi={hi} />
+            <>
+              <Conditions w={reading} hi={hi} />
+              {(reading.status === "unavailable" || reading.status === "stale") &&
+                <button onClick={() => { report(undefined); refresh(n => n+1); }}>{t("Retry weather", "मौसम फिर से जाँचें")}</button>}
+            </>
           ) : (
             <p>{t("Checking weather…", "मौसम की जाँच हो रही है…")}</p>
           )}

@@ -61,7 +61,13 @@ export function Planner({
             259200000
         )
           return warn(true);
-        submit({ ...p, stamp: Date.now(), age: p.mode === "Live" ? null : 0 });
+        const next: Trip = { ...p, stamp: Date.now(), age: p.mode === "Live" ? null : 0 };
+        if ((["source", "dest", "via", "first", "second", "arrival", "departure"] as const)
+          .some(k => p[k] !== trip[k])) {
+          delete next.catalog;
+          delete next.boardDate;
+        }
+        submit(next);
       }}
     >
       <h2>{t("Plan a connection", "ट्रेन बदलने की योजना")}</h2>
@@ -106,6 +112,13 @@ export function Planner({
           <small role="status">{message}</small>
         </>
       )}
+      {p.mode === "Manual" && <details>
+        <summary>{t("Add a station by code", "स्टेशन कोड जोड़ें")}</summary>
+        <div className="lookup"><label>{t("Station code", "स्टेशन कोड")}
+          <input value={query} onChange={e => search(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,10))} />
+        </label>
+        <button type="button" disabled={!/^[A-Z0-9]{1,10}$/.test(query)} onClick={() => { add({...found, [query]:query}); search(""); }}>{t("Add to lists","सूची में जोड़ें")}</button></div>
+      </details>}
       <div className="fields">
         {(["source", "via", "dest"] as const).map((k, i) => (
           <label key={k}>
@@ -242,4 +255,3 @@ export function Mobility({ p, set,hi }: { hi:boolean;p: Trip; set: (p: Trip) => 
     </>
   );
 }
-

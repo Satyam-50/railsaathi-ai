@@ -3,7 +3,7 @@ import { locale } from "../services/locale";
 
 export function TransferWindow({ trip, risk, hi }: { trip: Trip; risk: Risk; hi: boolean }) {
   const { t, date, min, ist } = locale(hi);
-  if (risk.catches == null) {
+  if (risk.risk === "Uncertain") {
     return (
       <div className="window paused">
         {t("Later trains and the arrival deadline are hidden until updates resume.",
@@ -30,7 +30,7 @@ export function TransferWindow({ trip, risk, hi }: { trip: Trip; risk: Risk; hi:
         <span className={risk.margin < 0 ? "shortfall" : ""}>{Math.abs(risk.margin)} {label}</span>
       </div>
       <small>{detail} = {risk.needed} {min}</small>
-      <details>
+      {risk.catches != null && <details>
         <summary>{t("How sensitive is this connection?", "समय बदलने का क्या असर होगा?")}</summary>
         <p>
           {risk.catches.toLocaleString(hi ? "hi-IN" : "en-IN")}
@@ -39,7 +39,7 @@ export function TransferWindow({ trip, risk, hi }: { trip: Trip; risk: Risk; hi:
           {risk.spread} {min}{t(". This illustrates uncertainty and cannot predict your train.",
                                 " है। यह केवल उदाहरण है, ट्रेन की भविष्यवाणी नहीं।")}
         </p>
-      </details>
+      </details>}
     </div>
   );
 }

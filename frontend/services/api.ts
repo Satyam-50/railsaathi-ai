@@ -24,7 +24,13 @@ export function demo() {
     stamp: Date.now(),
   };
 }
-export type Trip = ReturnType<typeof demo>;
+export type Trip = ReturnType<typeof demo> & {
+  catalog?: "tag" | "railradar";
+  boardDate?: string;
+};
+export type Selection = Pick<Trip,"first" | "second" | "source" | "dest" | "via" | "arrival" | "departure" | "boardDate" | "catalog"> & {
+  start:string; end:string; firstName:string; secondName:string; interchange:string; available:number;
+};
 export type Risk = {
   arrival: string;
   departure: string;
@@ -32,6 +38,9 @@ export type Risk = {
   assistance: number;
   spread: number | null;
   provider?: string;
+  selection?: Selection;
+  issue?: "conflict" | "missing";
+  alternativesUnavailable?: boolean;
   available: number;
   needed: number;
   margin: number;
