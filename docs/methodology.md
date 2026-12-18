@@ -10,7 +10,9 @@ Freshness changes at 5, 15 and over 30 minutes. Missing or stale data overrides 
 
 A deterministic seed of 42 drives 5,000 trials. Net delay perturbation is normal with standard deviation 5, 10 or 20 minutes depending on freshness. The walking perturbation is independent and uniform from −3 to +6 minutes. Clamp total walking to at least one minute, including for passengers entering very short transfers. Count trials with nonnegative adjusted margin. This sensitivity experiment is illustrative and uncalibrated. No accuracy or catch probability is claimed.
 
-Only later direct sample departures after the current connection and at or after the passenger-ready time qualify. Rank by earliest departure, then arrival. All have equal data provenance and zero extra changes. Do not infer ticket validity. Real routing would need verified operating dates, cancellations, accessibility, multi-leg search and inventory.
+The personal arrival deadline is the estimated onward departure minus the required time. For example, arriving at 19:30 for a 19:45 departure leaves 15 minutes. With a 25-minute walk and 5-minute buffer the deadline is 19:15. Adding 20 minutes for wheelchair assistance moves it to 18:55. The app cannot confirm accessible routes or book assistance.
+
+Only direct departures after the expected onward departure and at or after passenger readiness qualify. De-duplicate by service and departure. Rank by earliest departure, then arrival, then name. Display at most five. Candidates are fictional in Simulation, absent in Manual and timetable-only for supported RailRadar journeys. Do not infer ticket validity. Real routing would need verified operating dates, cancellations, accessibility, multi-leg search and inventory.
 
 ## Numerical check
 

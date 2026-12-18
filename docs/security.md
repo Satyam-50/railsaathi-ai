@@ -1,4 +1,4 @@
-# Security review · 17 December 2026
+# Security review · 18 December 2026
 
 ## Scope and findings
 
@@ -13,9 +13,11 @@ The first Windows install reported 15 npm findings, including two critical. The 
 - The railway adapter takes its endpoint only from server configuration. It requires HTTPS, refuses redirects and embedded credentials, validates timestamps and delays, and rejects older observations. User input cannot set an outbound URL. An owner bearer token protects the monitor registration endpoint.
 - The API Lambda can read and write journey records. The monitor can scan and write records and publish to the owner topic. Bedrock permissions are conditional on a configured model. Never put secrets in frontend environment variables, SAM source, CLI history or saved deployment parameters.
 - Explicit exclusions cover .env files, private keys, local databases, node_modules, build output, deployment staging, logs and generated video. README images are sanitized simulation screenshots.
+- Hosted GET and POST use IAM signing. The template does not grant any user invocation rights. Throttles and concurrency limit load without guaranteeing a spend ceiling. Monitoring defaults off. Lambda roles have separate seven-day log groups, conditional SSM access to specific parameters and no blanket service privileges.
+- Setup requires a temporary browser identity, checks the configured profile and STS principal, and limits the generated MCP entry to documentation, skills and region queries. Inspect the actual settings before restarting the client. No AWS identity was authenticated during this review.
 
 ## Remaining risks before public hosting
 
 The public repository contains a prototype. Keep any deployed backend private pending review. The local server is a development tool. Journey links are bearer capabilities, browser storage is device-local and unencrypted, and opening a bookmark can reveal trip information to other users of that browser. Do not enter passenger names, PNRs or identity documents. Expired records are rejected on read. Physical TTL cleanup can occur later.
 
-Before production use, introduce user authorization for journey access and notifications, individual subscription consent, cost and request quotas, secret rotation, access-log redaction, retention and deletion controls, and monitoring of provider failures. Use a managed secret store for production. Validate external service terms and accessibility claims independently. The scheduled demo's read-modify-write path is not transactional and a retry can duplicate email after an interrupted publish. No penetration testing, paid service or external passenger data was used.
+Before production use, introduce user authorization for journey access and notifications, individual subscription consent, cost and request quotas, secret rotation, access-log redaction, retention and deletion controls, and monitoring of provider failures. Use a managed secret store for production. Validate external service terms and accessibility claims independently. The worker conditionally claims a change before SNS publication. This blocks stale writers, but a crash can lose a notification and SNS may redeliver. A durable outbox and recipient-side deduplication remain future work. No penetration testing, paid service or external passenger data was used.
