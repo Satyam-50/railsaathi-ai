@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Radio } from "lucide-react";
 import { api, clock } from "../services/api";
 import { locale } from "../services/locale";
@@ -15,10 +15,10 @@ export function TrainStatus({ first, second, hi }: { first:string; second:string
   const [busy, wait] = useState(false);
   const [failed, warn] = useState(false);
   const [elapsed, advance] = useState(0);
-  const requested = useRef(0);
   useEffect(() => {
     if (!report?.stamp) return;
-    const timer = setInterval(() => advance(Math.floor((Date.now() - requested.current) / 60000)), 15000);
+    const received = Date.now();
+    const timer = setInterval(() => advance(Math.floor((Date.now() - received) / 60000)), 15000);
     return () => clearInterval(timer);
   }, [report]);
   const age = (report?.age ?? 0) + elapsed;
@@ -27,7 +27,6 @@ export function TrainStatus({ first, second, hi }: { first:string; second:string
     wait(true); show(undefined); warn(false);
     try {
       const data = await api<Report>("/trains/status?number=" + encodeURIComponent(number));
-      requested.current = Date.now();
       advance(0);
       show(data);
     } catch {
