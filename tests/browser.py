@@ -65,13 +65,6 @@ def browser_test(base):
                 page.screenshot(full_page=True, **options)
             else:
                 target.screenshot(**options)
-            if os.environ.get("RAIL_PREVIEW") == "1":
-                import base64
-                data = base64.b64encode(filename.read_bytes()).decode("ascii")
-                print("::group::" + name + " screenshot (JPEG preview)")
-                for pos in range(0, len(data), 6000):
-                    print("RAIL_PREVIEW " + name + " " + data[pos:pos+6000])
-                print("::endgroup::", flush=True)
 
         def fits():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -282,7 +275,8 @@ def browser_test(base):
 if __name__ == "__main__":
     # Do not use a developer's live credentials or make paid calls in acceptance tests.
     env = {k:v for k,v in os.environ.items() if k not in
-           ("RAIL_URL","RAIL_TOKEN","BEDROCK_MODEL","MONITOR_TOKEN","TABLE")}
+           ("RAIL_URL","RAIL_TOKEN","RAIL_PROVIDER","RAILRADAR_API_KEY","RAIL_PARAMETER",
+            "MONITOR_PARAMETER","BEDROCK_MODEL","MONITOR_TOKEN","TABLE")}
     proc = subprocess.Popen([sys.executable,"-u","start_local.py","--port","0","--no-browser"],cwd=ROOT,env=env,
                             stdout=subprocess.PIPE,text=True)
     try:

@@ -1,5 +1,6 @@
 """Railway provider boundary. Each adapter returns an observed two-leg update."""
 from datetime import datetime, timedelta
+import math
 import re
 from urllib.parse import quote
 
@@ -89,7 +90,7 @@ class RailRadar:
         seconds = (estimate - scheduled).total_seconds()
         required(0 <= seconds <= 2880 * 60)
         # Round against making an optimistic transfer promise.
-        minutes = int((seconds + 59) // 60) if first else int(seconds // 60)
+        minutes = math.ceil(seconds / 60) if first else int(seconds // 60)
         return minutes, int(timestamp(run["lastUpdatedAt"]).timestamp() * 1000)
 
     def observe(self, j):

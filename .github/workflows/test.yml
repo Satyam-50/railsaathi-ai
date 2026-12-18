@@ -50,8 +50,6 @@ jobs:
       - name: Install Chromium
         run: python -m pip install playwright==1.66.0 && python -m playwright install chromium
       - name: Exercise real HTTP and browser flows
-        env:
-          RAIL_PREVIEW: '1'
         run: python tests/browser.py
       - name: Archive the fictional journey browser captures
         if: success()
@@ -82,4 +80,4 @@ jobs:
           sam validate --lint --template infrastructure/template.yaml
           sam build --template infrastructure/template.yaml
       - name: Run Lambda in Docker without deployment
-        run: python infrastructure/smoke.py --sam
+        run: python infrastructure/smoke.py --sam --sequence

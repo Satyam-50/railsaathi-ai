@@ -122,3 +122,36 @@ class Railway(unittest.TestCase):
         sns.publish.assert_called_once()
         self.assertEqual(save.call_args.kwargs["previous"], previous)
         self.assertIn("High risk", save.call_args.args[0]["sent"])
+
+    @patch("backend.providers.feeds.provider")
+    def test_independent_leg_updates(self, provider):
+        now = int(time.time()*1000)
+        service = provider.return_value
+        service.name = "RailRadar"
+        service.observe.side_effect = [
+            dict(stamp=now-max(a, b), stamps=[now-a, now-b], delay=d, onward=o)
+            for a, b, d, o in [(30,20,10,0), (30,10,10,8), (15,14,25,6), (30,9,80,12)]
+        ]
+        with patch("backend.providers.feeds.time.monotonic") as clock:
+            for tick, expected in enumerate([(10,0), (10,8), (10,8), (10,8)]):
+                clock.return_value = tick * 31
+                row = feeds.latest(self.trip)
+                self.assertEqual((row["delay"], row["onward"]), expected)
+
+    @patch("backend.providers.feeds.provider", side_effect=ConnectionError)
+    def test_do_not_revive_invalid_stored_trip(self, _provider):
+        invalid = dict(self.trip, age=None, stamp=int(time.time()*1000)-10)
+        with self.assertRaises(ConnectionError):
+            feeds.latest(self.trip, invalid)
+
+    @patch.dict(os.environ, TABLE="offline")
+    @patch("backend.services.store.table")
+    def test_rejected_cloud_claim(self, table):
+        from backend.services.store import save
+        db = table.return_value
+        db.meta.client.exceptions.ConditionalCheckFailedException = ValueError
+        db.put_item.side_effect = ValueError()
+        self.assertFalse(save(dict(id="test", expires=int(time.time())+60), previous="old"))
+        args = db.put_item.call_args.kwargs
+        self.assertEqual(args["ExpressionAttributeValues"][":prior"], "old")
+        self.assertIn("#expiry > :now", args["ConditionExpression"])

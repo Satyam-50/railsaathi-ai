@@ -23,8 +23,8 @@ def save(item, previous=None):
         target = table()
         guard = {}
         if previous is not None:
-            guard = dict(ConditionExpression="#body = :prior AND expires > :now",
-                         ExpressionAttributeNames={"#body": "body"},
+            guard = dict(ConditionExpression="#body = :prior AND #expiry > :now",
+                         ExpressionAttributeNames={"#body": "body", "#expiry": "expires"},
                          ExpressionAttributeValues={":prior": previous, ":now": int(time.time())})
         try:
             target.put_item(Item=dict(id=item["id"], body=body, expires=item["expires"]), **guard)
@@ -33,8 +33,6 @@ def save(item, previous=None):
     else:
         with db() as conn:
             conn.execute("INSERT OR REPLACE INTO trips VALUES(?,?,?)",(item["id"],body,item["expires"]))
-
-
     return True
 
 

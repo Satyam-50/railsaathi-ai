@@ -90,7 +90,7 @@ def latest(j, stored=None, details=None):
     key = (os.getenv("RAIL_PROVIDER", "gateway"), os.getenv("RAIL_URL"), *params.values())
     with rail_slots[hash(key) % len(rail_slots)]:
         old = cache.get(key)
-        if stored and (not old or stored["stamp"] > old["stamp"]):
+        if stored and stored.get("age") is not None and (not old or stored["stamp"] > old["stamp"]):
             old = {k: stored[k] for k in ("stamp", "delay", "onward")}
         reused = True
         if not old or time.monotonic() - old.get("fetched", -100) >= 30:
@@ -104,9 +104,16 @@ def latest(j, stored=None, details=None):
                         or min(stamps) != stamp or
                         any(type(data[k]) is not int or not 0 <= data[k] <= 2880 for k in ("delay", "onward"))):
                     raise ValueError
-                if old and (stamp <= old["stamp"] or any(
-                        a < b for a, b in zip(stamps, old.get("stamps", [])))):
-                    raise ValueError
+                if old:
+                    previous = old.get("stamps")
+                    # One leg may advance while the older leg still sets freshness.
+                    # Never rewrite a frozen observation.
+                    if not previous and stamp <= old["stamp"]:
+                        raise ValueError
+                    if previous and (stamps == previous or any(
+                            t < last or (t == last and data[k] != old[k])
+                            for t, last, k in zip(stamps, previous, ("delay", "onward")))):
+                        raise ValueError
                 old = dict(delay=data["delay"], onward=data["onward"], stamp=stamp, stamps=stamps,
                            fetched=time.monotonic(), source=service.name)
                 remember(key, old)
