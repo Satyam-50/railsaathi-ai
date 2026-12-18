@@ -4,9 +4,9 @@
 
 ## Local Windows setup
 
-The app and toolkit have separate launch paths. Double-click **Start-RailSaathi.cmd** for the app. The simulator and the manual planner work without AWS. Keep the window open. Only a manual or live weather lookup needs internet. The launcher's simulation check never calls Open-Meteo, AWS or a railway provider.
+The app and toolkit have separate launch paths. Double-click **Start-RailSaathi.cmd** for the app. The simulator and the manual planner work without AWS. Keep the window open. Weather and remote railway lookups need internet. The launcher's simulation check never calls Open-Meteo, AWS or a railway provider.
 
-For optional AWS tools use 64-bit PowerShell in the project folder. Run each step separately.
+For optional AWS tools use 64-bit PowerShell in the project folder. The preflight also looks for existing tools under the ignored .aws-toolkit/Scripts folder for this session. Prefer system installs where available. Run each step separately.
 
 | Command | Effect |
 |---|---|

@@ -2,6 +2,10 @@
 
 Open the production build at the printed localhost address. Use a 16:9 window with notifications hidden. Prepare the matching green GitHub Actions SAM job in a second tab, already expanded. Keep account information, terminal paths and credentials off screen. Use a readable zoom and leave 20 seconds for pauses.
 
+## Optional authenticated shot
+
+Use this only after checking the provider on recording day. Replace ten seconds of the schedule explanation with the current-run view. Select **Track** on one of the two train numbers. Show the returned origin date and timestamp. Say “This report covers one service. The connection requires a separate update for both trains.” If there is no valid observation, keep the published schedule sequence below. Never record the API dashboard or key prompt.
+
 ## Shot list and narration
 
 | Time | Show | Narrate |

@@ -48,7 +48,7 @@
 ## External checks still open
 
 - [ ] Link the original local Git metadata from a writable Windows session. The repository on GitHub already has the commits.
-- [ ] Test an authorized live railway provider. No railway credential or licensed gateway was supplied.
+- [ ] Test an authorized live railway provider. The desktop owner enters a current key at the private prompt. Never use a screenshot.
 - [ ] With separate approval, verify hosted AWS, actual SNS email, Bedrock and Amplify. Local SAM is not a hosted deployment.
 - [ ] Physical phone and screen-reader validation, Lighthouse and final narrated submission with genuine AWS evidence.
 
@@ -62,3 +62,11 @@
 - [x] Validate and build the SAM package locally. Exercise seven staged events and add them to the Docker job. See the matching GitHub Actions run for the container results.
 - [x] Update the README, architecture, methodology, data terms, recording guide, verification and disclosure.
 - [ ] Compare two actual running trains with an authorized RailRadar account. The user supplies the key privately on their own machine.
+
+## Private access and single-train status
+
+- [x] Separate current-run reports from two-train risk. Require provider observation times and suppress stale delays.
+- [x] Add a dedicated Windows live launcher. Keep the interactive key out of the inherited process environment.
+- [x] Cover a single run, mismatched identifiers, service changes, missing observations and key rejection with synthetic tests.
+- [ ] Confirm the actual key and current running observations on the owner's desktop.
+- [ ] Complete browser AWS sign-in with existing permissions, verify STS, configure Codex MCP and confirm installed skills.

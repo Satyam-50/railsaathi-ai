@@ -45,6 +45,7 @@ All endpoints use the /api prefix and JSON. See BASE in backend/tests/test_core.
 | Method | Route | Purpose |
 |---|---|---|
 | GET | /planner | Local train index, sources and RailRadar configuration flag. No credentials |
+| GET | /trains/status?number=&date= | RailRadar single-run report. Optional date means origin date in IST. Omit it to request the current run |
 | GET | /trains/search?q=&lang= | Explicit RailRadar train name or number lookup |
 | POST | /connections | Ordered timetable pairs. Supply catalog, boardDate, source, dest and optionally first and second. Both numbers are required for railradar |
 | GET | /health | Process health and rail configuration flag |

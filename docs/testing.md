@@ -1,5 +1,11 @@
 # Verification record · 18 December 2026
 
+## Current-run checks
+
+The single-run suite checks identifiers, start date, freshness at cache read time, service exceptions, missing delays, masked key handling and HTTP 401 diagnostics. The isolated browser test uses synthetic numbers and a short fake report to exercise **Track** and the separate connection workflow. See the commit's [Actions jobs](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) for results.
+
+An authenticated check must be run separately on a trusted machine. Start the live launcher, check the lookup confirmation, enter a number for an active train and select **Track**. Confirm the source date and timestamp against RailRadar, then verify notices with NTES. For a connection use two active trains, confirm both stops and dates, and compare the margin with manual arithmetic. Pause monitoring after the check. Record only service numbers, times and observations. Never paste the terminal, key, dashboard or headers into a public issue.
+
 ## Phase 4 evidence
 
 - On the Windows development PC, 49 backend tests and 13 setup tests passed. Lint, TypeScript, production export, launcher probes, SAM lint and SAM build passed. A second instance selected a free port when 8080 was busy.
