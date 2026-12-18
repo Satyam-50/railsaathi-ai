@@ -55,6 +55,24 @@ def browser_test(base):
             expect(status).to_have_text(name)
             expect(loc("section[aria-busy]")).to_have_attribute("aria-busy","false")
 
+        def capture(name, target=None):
+            # Only the isolated acceptance browser, using fictional journeys, is captured.
+            folder = ROOT / "test-results"
+            folder.mkdir(exist_ok=True)
+            filename = folder / (name + ".jpg")
+            options = {"path": str(filename), "type": "jpeg", "quality": 64, "animations": "disabled"}
+            if target is None:
+                page.screenshot(full_page=True, **options)
+            else:
+                target.screenshot(**options)
+            if os.environ.get("RAIL_PREVIEW") == "1":
+                import base64
+                data = base64.b64encode(filename.read_bytes()).decode("ascii")
+                print("::group::" + name + " screenshot (JPEG preview)")
+                for pos in range(0, len(data), 6000):
+                    print("RAIL_PREVIEW " + name + " " + data[pos:pos+6000])
+                print("::endgroup::", flush=True)
+
         def fits():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
@@ -62,9 +80,15 @@ def browser_test(base):
         print(f"Navigation to first verdict {1000*(time.perf_counter()-started):.1f} ms", flush=True)
         fits()
         expect(metrics.nth(2)).to_have_text("+135 min")
+        expect(loc(".window")).to_contain_text("Arrive by 19:15")
+        loc("summary").press("Enter")
+        expect(loc(".window details p")).to_be_visible()
+        loc("summary").click()
+        capture("connection")
         click("Journey")
         click("Alternatives")
         expect(dialog.locator(".option")).to_have_count(3)
+        capture("alternatives", dialog)
         page.keyboard.press("Escape")
         expect(dialog).not_to_be_visible()
         click("Saved journeys")
@@ -77,6 +101,7 @@ def browser_test(base):
             close()
         loc('[title="Toggle theme"]').click()
         expect(loc(".shell")).to_have_class("dark shell")
+        capture("night")
         loc('[title="Toggle theme"]').click()
         click("Simulator")
         for preset,expected in [("Tight","Tight"),("Critical","Critical"),("Missed","High risk"),
@@ -85,6 +110,7 @@ def browser_test(base):
             risk(expected)
         expect(metrics.nth(2)).to_have_text("-15 min")
         expect(loc("main .option").first).to_contain_text("20:30")
+        capture("delay")
         sliders = lab.locator('input[type="range"]')
         sliders.first.press("ArrowRight")
         expect(metrics.nth(2)).to_have_text("-16 min")
@@ -95,6 +121,8 @@ def browser_test(base):
         expect(metrics.nth(1)).to_have_text("40 min")
         pace.select_option("Wheelchair")
         expect(metrics.nth(1)).to_have_text("50 min")
+        expect(loc(".window")).to_contain_text("18:56")
+        expect(loc("main .option").first).to_contain_text("+9 min spare")
         for box in lab.locator('[type="checkbox"]').all():
             box.check()
         expect(metrics.nth(1)).to_have_text("60 min")
@@ -107,15 +135,18 @@ def browser_test(base):
         click("Stop updates")
         risk("Uncertain")
         expect(loc("main .option")).to_have_count(0)
+        expect(loc(".window")).to_have_class("window paused")
+        capture("outage")
         click("Restore feed")
         risk("High risk")
         for value,label in [("8","Reduced"),("24","Unreliable"),("-1","Missing"),("35","Stale")]:
             lab.locator("select").last.select_option(value)
-            expect(loc("section[aria-busy] small")).to_contain_text(label)
+            expect(loc("section[aria-busy] .freshness")).to_contain_text(label)
         loc('[title="Reset simulation"]').click()
         risk("Comfortable")
         loc(".notice").click()
         expect(dialog).to_contain_text("High risk")
+        capture("alerts", dialog)
         dialog.locator("input").uncheck()
         close()
         expect(loc(".notice")).not_to_be_visible()
@@ -131,10 +162,12 @@ def browser_test(base):
                     control.click()
                 assert info.value.status == 200
                 expect(dialog.locator("p[aria-live]")).to_have_text(info.value.json()["answer"])
+            capture("assistant-" + str(page.viewport_size["width"]), dialog)
             close()
 
         assistant()
         click("Save journey")
+        capture("saved", dialog)
         close()
         page.reload()
         risk("Comfortable")
@@ -165,6 +198,8 @@ def browser_test(base):
         risk("Tight")
         expect(metrics.nth(2)).to_have_text("+5 min")
         expect(loc(".tag")).to_contain_text("Manual")
+        expect(loc(".window")).to_contain_text("00:00")
+        capture("overnight")
         click("Update estimates")
         form.locator('input[type="number"]').first.fill("25")
         form.locator('input[type="number"]').nth(1).fill("5")
@@ -174,7 +209,15 @@ def browser_test(base):
         expect(loc("main .option")).to_have_count(0)
         click("Plan journey")
         form.locator("select").first.select_option("Live")
+        form.locator('input[type="search"]').fill("Howrah")
+        click("Find")
+        expect(form).to_contain_text("Station search unavailable")
+        capture("planner", dialog)
         click("Check connection")
+        expect(loc("main")).to_contain_text("Railway feed unavailable")
+        with page.expect_response("**/api/risk/calculate") as retry:
+            click("Retry")
+        assert retry.value.status == 503
         expect(loc("main")).to_contain_text("Railway feed unavailable")
         click("Save journey")
         click("Register current live trip with server for 24 h")
@@ -204,16 +247,21 @@ def browser_test(base):
         button("हिंदी").press("Enter")
         risk("पर्याप्त समय")
         fits()
+        capture("mobile")
         click("अधिक जोखिम")
         risk("अधिक जोखिम")
         assistant()
+        capture("mobile-risk")
         click("यात्रा बनाएँ")
         expect(form).to_contain_text("निर्धारित आगमन")
         expect(form).to_contain_text("हावड़ा")
+        capture("mobile-form")
         close()
         for title in ["विकल्प","सहेजी यात्राएँ","विधि"]:
             click(title)
             expect(dialog).to_be_visible()
+            if title == "विधि":
+                capture("method", dialog)
             close()
         click("अपडेट रोकें")
         risk("अनिश्चित")
@@ -222,6 +270,7 @@ def browser_test(base):
         fits()
         click("EN")
         risk("High risk")
+        capture("mobile-english")
         assert not errors, errors
         for path,code in [("/api/simulate",200),("/api/risk/calculate",200),
                           ("/api/risk/calculate",503),("/api/assistant/explain",200)]:

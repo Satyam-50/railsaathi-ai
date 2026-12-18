@@ -34,8 +34,8 @@ window.addEventListener('load',()=>{
     const el=document.querySelector('#lab select')
     el.value='Wheelchair'
     el.dispatchEvent(new Event('change',{bubbles:true}))
-  }else if(step===2&&document.querySelector('.metrics')?.textContent.includes('50 min'))document.querySelector('#lab button:last-of-type[aria-pressed] + button, #lab [aria-pressed] + button').click()
-  else if(step===3&&status==='Uncertain')document.querySelector('#lab [aria-pressed] + button').click()
+  }else if(step===2&&document.querySelector('.metrics')?.textContent.includes('50 min'))document.querySelector('#lab .row > button[aria-pressed] + button').click()
+  else if(step===3&&status==='Uncertain')document.querySelector('#lab .row > button[aria-pressed] + button').click()
   else return
   step++
  },300)

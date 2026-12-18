@@ -50,7 +50,7 @@ const words: Record<string, string> = {
 export function locale(hi: boolean) {
   const t = (en: string, h: string) => (hi ? h : en);
   const word = (s: string) => (hi ? (words[s] ?? s) : s);
-  const station = (s: string) => (hi ? stations[s] : names[s]);
+  const station = (s: string) => (hi ? stations[s] : names[s]) || s;
   const date = (s: string) =>
     new Date(s.slice(0, 10) + "T12:00").toLocaleDateString(
       hi ? "hi-IN" : "en-GB",

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { demo, Trip, Risk, api, clock } from "../services/api";
 import { Planner } from "../components/Planner";
+import { TransferWindow } from "../components/TransferWindow";
 import { Lab } from "../components/Lab";
 
 import { locale } from "../services/locale";
@@ -46,6 +47,7 @@ export default function Home() {
   const [receipt, confirmSave] = useState("");
   const [answer, say] = useState(""),
     [tick, refresh] = useState(0);
+  const requestId = useRef(0);
   const modal = useRef<HTMLDialogElement>(null),
     previous = useRef(""),
     last = useRef<Record<string, number>>({});
@@ -62,6 +64,8 @@ export default function Home() {
   const r = snapshot?.r;
   function change(next: Trip) {
     feed.current = null;
+    warn("");
+    confirmSave("");
     previous.current = "";
     last.current = {};
     log([]);
@@ -71,13 +75,19 @@ export default function Home() {
     window.scrollTo(0, 0);
   }
   useEffect(() => {
+    requestId.current++;
     if (dialog) modal.current?.showModal();
     else modal.current?.close();
   }, [dialog]);
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
-        save(JSON.parse(localStorage.getItem("trips") || "[]"));
+        const entries: unknown = JSON.parse(localStorage.getItem("trips") || "[]");
+        if (Array.isArray(entries)) save(entries.filter((s) =>
+          s && typeof s.arrival === "string" && typeof s.departure === "string"
+          && typeof s.first === "string" && typeof s.second === "string"
+          && ["Simulation", "Live", "Manual"].includes(s.mode)
+          && Number.isFinite(s.stamp)).slice(0, 15));
       } catch {
         warn("Browser storage unavailable");
       }
@@ -223,11 +233,12 @@ export default function Home() {
         <TrainFront /> {t("Later connections", "अगली ट्रेनें")}
       </h2>
       {r?.options.length ? (
-        r.options.map((o) => (
-          <div key={word(o.name)} className="option">
+        r.options.map((o, i) => (
+          <div key={o.departure + o.name} className="option">
+            {i === 0 && <span className="earliest">{t("Earliest feasible departure", "समय के अनुसार पहला विकल्प")}</span>}
             <strong>{word(o.name)}</strong>
             <div>
-              {clock(o.departure)} → {clock(o.arrival)} · {date(o.arrival)}
+              {clock(o.departure)} · {date(o.departure)} → {clock(o.arrival)} · {date(o.arrival)}
             </div>
             <b>
               +{o.margin} {t("min spare", "मिनट शेष")}
@@ -255,7 +266,10 @@ export default function Home() {
               "Illustrative direct services only. ",
               "सीधी ट्रेनें केवल उदाहरण हैं। ",
             )
-          : ""}
+          : r?.options.length
+            ? t("RailRadar timetable only. Running status of these trains is unverified. ",
+                "केवल RailRadar की समय सारणी। इन ट्रेनों की मौजूदा स्थिति की पुष्टि नहीं हुई है। ")
+            : ""}
         {t(
           "Confirm timetable, ticket validity and seats with the railway.",
           "समय, टिकट की वैधता और सीटों की पुष्टि रेलवे से करें।",
@@ -276,7 +290,7 @@ export default function Home() {
           <div className="links">
             {menu.map((m, i) => (
               <button
-                className={i === 0 ? "selected" : ""}
+                className={(dialog ? m === dialog : i === 0) ? "selected" : ""}
                 key={m}
                 onClick={() => navigate(m)}
               >
@@ -322,7 +336,7 @@ export default function Home() {
                   ? t("Live · No verified update", "लाइव · सत्यापित अपडेट नहीं")
                   : snapshot?.cached
                     ? t("Live · Last known update", "लाइव · पिछला अपडेट")
-                    : t("Live · Railway provider", "लाइव · रेल डेटा सेवा")}
+                    : t("Live · " + (r.provider || "Railway provider"), "लाइव · " + (r.provider === "RailRadar" ? "RailRadar" : "रेल डेटा सेवा"))}
           </div>
           <h1>
             {station(p.source)} <ArrowRight /> {station(p.dest)}
@@ -373,12 +387,12 @@ export default function Home() {
                 >
                   {t("Edit manually", "मैनुअल बदलाव करें")}
                 </button>{" "}
-                <button onClick={() => change(demo())}>
-                  {t("Try demo journey", "उदाहरण यात्रा देखें")}
+                <button onClick={() => refresh((n) => n + 1)}>
+                  {t("Retry", "फिर प्रयास करें")}
                 </button>
               </section>
             ) : !r ? (
-              <section className="loading">
+              <section className="loading" role="status">
                 {t("Calculating transfer…", "समय की गणना जारी…")}
               </section>
             ) : (
@@ -386,7 +400,7 @@ export default function Home() {
                 <section aria-live="polite" aria-busy={snapshot?.p !== p}>
                   <div className="row">
                     <h2>{t("Connection outlook", "कनेक्शन की स्थिति")}</h2>
-                    <small>
+                    <small className="freshness">
                       <Radio />
                       {snapshot?.p !== p
                         ? t("Updating…", "अपडेट जारी…")
@@ -446,6 +460,7 @@ export default function Home() {
                       </div>
                     ))}
                   </div>
+                  <TransferWindow trip={snapshot?.p || p} risk={r} hi={hi} />
                   <div className="row foot">
                     <button
                       className="plain"
@@ -466,7 +481,7 @@ export default function Home() {
                     </button>
                   </div>
                 </section>
-                {!safe && <section>{options}</section>}
+                {!safe && !unknown && <section>{options}</section>}
                 <section>
                   <h2>
                     <Clock3 />
@@ -652,6 +667,7 @@ export default function Home() {
                 "पेज खुला रहने पर बदलाव दिखाएँ",
               )}
             </label>
+            {!history.length && <p>{t("No changes yet.", "अभी कोई बदलाव नहीं है।")}</p>}
             {history.map((h, i) => (
               <p key={i}>
                 {hi
@@ -731,19 +747,15 @@ export default function Home() {
               <button
                 key={word(q)}
                 onClick={async () => {
-                  say("…");
+                  const id = ++requestId.current;
+                  say(t("Checking the transfer…", "समय जाँच रहे हैं…"));
                   try {
-                    say(
-                      (
-                        await api<{ answer: string }>("/assistant/explain", {
-                          trip: feed.current || { ...p, age },
-                          q,
-                          hi,
-                        })
-                      ).answer,
-                    );
+                    const response = await api<{ answer: string }>("/assistant/explain", {
+                      trip: feed.current || { ...p, age }, q, hi,
+                    });
+                    if (id === requestId.current) say(response.answer);
                   } catch {
-                    say(
+                    if (id === requestId.current) say(
                       t(
                         "Unable to explain this result.",
                         "इस परिणाम को समझाना संभव नहीं है।",

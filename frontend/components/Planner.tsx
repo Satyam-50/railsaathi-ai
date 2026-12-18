@@ -1,5 +1,5 @@
 import { locale } from "../services/locale";
-import { names, Trip, demo } from "../services/api";
+import { names, Trip, demo, api } from "../services/api";
 import { useState } from "react";
 export function Planner({
   trip,
@@ -24,6 +24,28 @@ export function Planner({
       : trip,
   );
   const [error, warn] = useState(false);
+  const [query, search] = useState("");
+  const [found, add] = useState<Record<string, string>>({});
+  const [message, report] = useState("");
+  const [looking, busy] = useState(false);
+  async function lookup() {
+    busy(true);
+    report("");
+    try {
+      const result = await api<{stations: {code: string; name: string}[]}>(
+        "/stations/search?q=" + encodeURIComponent(query.trim()) + "&lang=" + (hi ? "hi" : "en"),
+      );
+      add((current) => ({...current, ...Object.fromEntries(result.stations.map(s => [s.code, s.name]))}));
+      report(result.stations.length
+        ? t("Choose a matching station below.", "नीचे सूची से स्टेशन चुनें।")
+        : t("No matches. Check the station code.", "स्टेशन कोड जाँचें। कोई मिलान नहीं मिला।"));
+    } catch {
+      report(t("Station search unavailable. Use the built-in list.", "खोज उपलब्ध नहीं है। नीचे की सूची से चुनें।"));
+    } finally {
+      busy(false);
+    }
+  }
+  const codes = Array.from(new Set([...Object.keys(names), ...Object.keys(found), p.source, p.via, p.dest]));
   return (
     <form
       onSubmit={(e) => {
@@ -62,12 +84,27 @@ export function Planner({
         </select>
       </label>
       {p.mode === "Live" && (
-        <p>
-          {t(
-            "Requires a configured railway provider. Sample times are excluded.",
-            "लाइव डेटा के लिए अधिकृत रेल सेवा ज़रूरी है। उदाहरण के समय नहीं दिखाए जाएँगे।",
-          )}
-        </p>
+        <>
+          <p>{t(
+            "Use train numbers and exact scheduled times. Live status requires an authorized provider.",
+            "ट्रेन संख्या और निर्धारित समय भरें। लाइव स्थिति के लिए अधिकृत सेवा ज़रूरी है।",
+          )}</p>
+          <div className="lookup">
+            <label>{t("Find a station on RailRadar", "RailRadar पर स्टेशन खोजें")}
+              <input type="search" value={query} onChange={e => search(e.target.value.slice(0, 40))}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    if (!looking && query.trim().length >= 2) void lookup();
+                  }
+                }} />
+            </label>
+            <button type="button" disabled={looking || query.trim().length < 2} onClick={lookup}>
+              {looking ? t("Searching…", "खोज जारी…") : t("Find", "खोजें")}
+            </button>
+          </div>
+          <small role="status">{message}</small>
+        </>
       )}
       <div className="fields">
         {(["source", "via", "dest"] as const).map((k, i) => (
@@ -81,9 +118,9 @@ export function Planner({
               value={p[k]}
               onChange={(e) => set({ ...p, [k]: e.target.value })}
             >
-              {Object.keys(names).map((c) => (
+              {codes.map((c) => (
                 <option key={c} value={c}>
-                  {station(c)}
+                  {found[c] || station(c)} {station(c) === c && !found[c] ? "" : " · " + c}
                 </option>
               ))}
             </select>

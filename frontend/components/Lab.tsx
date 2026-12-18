@@ -51,6 +51,7 @@ export function Lab({
           </span>
           <input
             type="range"
+          aria-valuetext={p[k] + " " + min}
             min="0"
             max={i ? 120 : 240}
             value={p[k]}
@@ -62,7 +63,8 @@ export function Lab({
         {Object.entries(scenarios).map(([k, v]) => (
           <button
             key={k}
-            className={p.delay === v ? "active" : ""}
+            aria-pressed={p.delay === v && !p.onward}
+            className={p.delay === v && !p.onward ? "active" : ""}
             onClick={() => update({ delay: v, onward: 0 })}
           >
             {word(k)}

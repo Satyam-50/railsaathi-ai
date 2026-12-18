@@ -28,6 +28,10 @@ export type Trip = ReturnType<typeof demo>;
 export type Risk = {
   arrival: string;
   departure: string;
+  cutoff: string;
+  assistance: number;
+  spread: number | null;
+  provider?: string;
   available: number;
   needed: number;
   margin: number;
