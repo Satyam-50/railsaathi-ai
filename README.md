@@ -60,11 +60,25 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). On Windows use `npm.cmd` if PowerS
 | Manual | Your scheduled interchange datetimes and delay corrections | Open-Meteo when reachable | Scheduled options for an unchanged selected pair |
 | Live | Requires an authorized RailRadar key or two-leg gateway. Polls every five minutes while visible for up to an hour | Open-Meteo at known stations | RailRadar timetable candidates only, no availability guarantee |
 
-With a [RailRadar developer key](https://railradar.in/developers), double-click **Start-RailSaathi-Live.cmd** on Windows or run `.\Start-RailSaathi.cmd --live` in a private Windows terminal. Enter the key at the hidden prompt. The launcher verifies a train lookup first. The interactive key stays in backend memory and is never passed to the browser. Rotate any key visible in screenshots before use. In the RailRadar planner, enter either train number and choose **Track** for the provider's current run. Check its origin date before using it. A single train report never fills in the other train's delay. The timetable and live status remain separate. Live mode requires two valid observations. Authenticated RailRadar train, station, schedule, timetable and single-run lookups were verified on 18 December 2026. On 19 December 2026, a genuine two-train live check for 12616 and 12622 at Vijayawada (BZA) returned a fresh observation, a +131 minute comfortable margin and five real later trains. The automated railway tests use fixtures.
+**Connect RailRadar on Windows**
+
+1. Double-click **Start-RailSaathi-Live.cmd**. The setup window requires Python with Tk. Keep the regular launcher for offline use.
+2. Copy a fresh key from the [RailRadar dashboard](https://railradar.in/developers). Press **Ctrl+V** in the masked field and choose **Save and Verify**. Use **Show** and **Hide** only in private.
+3. The app verifies train search before saving in Windows Credential Manager, checks the local server, then opens your browser. Leave the setup window open. Later launches recheck the saved key automatically.
+
+To rotate a saved key, choose **Stop and change key**. You can also choose **Forget saved key**. If Credential Manager is blocked, **Verify for this session** runs without saving. Rotate any key that has appeared in a screenshot or chat.
+
+In the RailRadar planner, enter either train number and choose **Track** for the provider's current run. Check its origin date before using it. A single train report never fills in the other train's delay. The timetable and live status remain separate. Live mode requires two valid observations. Authenticated RailRadar train, station, schedule, timetable and single-run lookups were verified on 18 December 2026. On 19 December 2026, a genuine two-train live check for 12616 and 12622 at Vijayawada (BZA) returned a fresh observation, a +131 minute comfortable margin and five real later trains. The automated railway tests use fixtures.
 
 Select **Enter times manually** to enter two trains and use the local date at the interchange for each event. For an overnight change, set the second date to the next day. **हिंदी** switches the planner, simulator, risk explanation, assistant, alerts and weather to Hindi. Browser date controls follow device settings.
 
 Saved snapshots stay in local browser storage. Reopen one to resume foreground monitoring. Optional server registration is separate and lasts 24 hours. A gateway outage without a prior observation offers manual entry. The app never turns a missing delay into an on-time report.
+
+### Connect a non-root AWS session
+
+For an existing Windows account, run **Connect-RailSaathi-AWS.cmd** after the developer can sign in. Select the intended non-root IAM identity in the AWS browser prompt. The launcher requests temporary credentials and refuses root, a different account, ambient keys and conflicting credential sources. It checks STS before linking the `railsaathi` profile in Mumbai. It leaves stored credentials to the AWS CLI, prints no identity values, and makes read-only Bedrock inventory and service-quota catalog checks. A successful listing does not establish permission to invoke a model. This launcher does not grant access, provision resources or change billing.
+
+Use `python -m infrastructure.aws_connection` to check an existing browser profile without changing it. If AWS requires a password reset, complete that step privately with your administrator before retrying. A profile or installed toolkit alone cannot prove account access.
 
 ## How it works
 
@@ -127,7 +141,7 @@ npm run check
 npm run build
 npm audit
 cd ..
-python -m unittest tests.test_setup
+python -m unittest tests.test_setup tests.test_live_setup
 python -m pip install playwright==1.66.0
 python -m playwright install chromium
 python tests/browser.py

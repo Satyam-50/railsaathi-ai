@@ -357,15 +357,23 @@ export default function Home() {
             ))}
           </div>
           <div className="tools">
-            <button onClick={() => language(!hi)}>{hi ? "EN" : "हिंदी"}</button>
+            <button
+              aria-label={hi ? "Switch to English" : "हिंदी में बदलें"}
+              onClick={() => language(!hi)}
+            >
+              {hi ? "EN" : "हिंदी"}
+            </button>
             <button
               title={t("Toggle theme", "थीम बदलें")}
+              aria-label={t("Toggle theme", "थीम बदलें")}
+              aria-pressed={dark}
               onClick={() => theme(!dark)}
             >
               {dark ? <Sun /> : <Moon />}
             </button>
             <button
               title={t("Alert history", "पुरानी सूचनाएँ")}
+              aria-label={t("Alert history", "पुरानी सूचनाएँ")}
               onClick={() => open("Alerts")}
             >
               <Bell />
@@ -650,6 +658,7 @@ export default function Home() {
         <button
           className="close"
           title={t("Close", "बंद करें")}
+          aria-label={t("Close", "बंद करें")}
           onClick={() => open("")}
         >
           <X />

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import start_local
-from infrastructure import toolkit
+from infrastructure import aws_connection, toolkit
 from serve import Server, STATIC
 
 
@@ -86,6 +86,55 @@ class LocalTests(unittest.TestCase):
             start_local.run(port=0)
             browser.assert_called_once_with(probe.call_args.args[0])
             self.assertRegex(probe.call_args.args[0], r"^http://127\.0\.0\.1:[1-9][0-9]+$")
+
+
+class ConnectionTests(unittest.TestCase):
+    account = "1" * 12
+    root = f"arn:aws:iam::{account}:root"
+    user = f"arn:aws:iam::{account}:user/test"
+
+    @patch.object(aws_connection, "cli")
+    def test_no_signed_call_for_wrong_account_or_root(self, cmd):
+        for ref in (self.root, "", self.user.replace(self.account, "2" * 12)):
+            with self.assertRaises(ValueError):
+                aws_connection.check_identity({}, ref, self.root)
+        cmd.assert_not_called()
+
+    def test_login_replaces_only_confirmed_reference(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            (home / ".aws").mkdir()
+            profile = home / ".aws/config"
+            profile.write_text("[profile railsaathi]\nregion=ap-south-1\nlogin_session=" + self.root)
+            calls = []
+
+            def invoke(env, *args, **kwargs):
+                calls.append(args[0])
+                if args[0] == "login":
+                    isolated = Path(env["AWS_CONFIG_FILE"])
+                    self.assertNotIn(self.root, isolated.read_text())
+                    with isolated.open("a") as f:
+                        f.write("login_session=" + self.user + "\n")
+                elif args[0] == "sts":
+                    return self.user
+                elif args[:3] == ("configure", "set", "login_session"):
+                    profile.write_text(profile.read_text().replace(self.root, args[3]))
+                return "0"
+
+            with patch.object(Path, "home", return_value=home), patch.dict(os.environ, {}, clear=True), \
+                    patch.object(aws_connection, "cli", side_effect=invoke), redirect_stdout(io.StringIO()) as log:
+                aws_connection.connect(True)
+            self.assertNotIn("arn:", log.getvalue())
+            self.assertEqual(calls, ["login", "sts", "configure", "configure", "sts",
+                                     "bedrock", "bedrock", "service-quotas"])
+            self.assertEqual(aws_connection.profile(home), self.user)
+
+    @patch.object(aws_connection, "cli")
+    def test_ambient_credentials_never_used(self, cmd):
+        with patch.dict(os.environ, AWS_ACCESS_KEY_ID="blocked"):
+            with self.assertRaises(ValueError):
+                aws_connection.connect(True)
+        cmd.assert_not_called()
 
 
 class ToolkitTests(unittest.TestCase):
