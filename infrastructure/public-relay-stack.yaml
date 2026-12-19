@@ -1,0 +1,145 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: RailSaathi public frontend server-side relay (Lambda Function URL)
+Resources:
+  RelayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: railsaathi-public-relay-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: RailSaathiPublicRelayAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: WriteRelayLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/railsaathi-public-relay:*'
+              - Sid: InvokeDeployedApiAndApplication
+                Effect: Allow
+                Action:
+                  - execute-api:Invoke
+                  - lambda:InvokeFunction
+                Resource:
+                  - arn:aws:execute-api:ap-south-1:687350478026:v9l3sueav1/Prod/*/api/*
+                  - arn:aws:lambda:ap-south-1:687350478026:function:railsaathi-demo-Application
+  RelayFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: railsaathi-public-relay
+      Description: Server-side SigV4 relay for the RailSaathi public frontend
+      Runtime: python3.12
+      Handler: index.handler
+      Role: !GetAtt RelayRole.Arn
+      Timeout: 25
+      MemorySize: 128
+      Environment:
+        Variables:
+          BACKEND_BASE: https://v9l3sueav1.execute-api.ap-south-1.amazonaws.com/Prod/api
+      Code:
+        ZipFile: |
+          import json
+          import os
+          import re
+          import urllib.error
+          import urllib.request
+
+          from botocore.auth import SigV4Auth
+          from botocore.awsrequest import AWSRequest
+          from botocore.session import Session
+
+          BACKEND = os.environ["BACKEND_BASE"]
+          REGION = os.environ.get("AWS_REGION", "ap-south-1")
+          ALLOWED_EXACT = {
+              "/api/health", "/api/planner", "/api/stations", "/api/trains",
+              "/api/simulate", "/api/risk/calculate", "/api/connections", "/api/assistant/explain",
+          }
+          ALLOWED_PREFIX = ("/api/weather/", "/api/trains/status", "/api/trains/search",
+                            "/api/stations/search")
+          BLOCKED_PREFIX = ("/api/journeys", "/api/alerts")
+          MAX_BODY = 16384
+
+          def response(status, body):
+              return {
+                  "statusCode": status,
+                  "headers": {"Content-Type": "application/json", "Cache-Control": "no-store"},
+                  "body": body.decode("utf-8", "replace") if isinstance(body, bytes) else body,
+                  "isBase64Encoded": False,
+              }
+
+          def handler(event, context):
+              try:
+                  method = event["requestContext"]["http"]["method"]
+                  path = event.get("rawPath") or "/"
+                  query = event.get("rawQueryString") or ""
+                  if method not in ("GET", "POST"):
+                      return response(405, '{"error":"Method not allowed."}')
+                  if len(path) > 128 or ".." in path or "//" in path or not re.fullmatch(r"/api/[A-Za-z0-9/_-]*", path):
+                      return response(400, '{"error":"Invalid path."}')
+                  if path.startswith(BLOCKED_PREFIX) or not (path in ALLOWED_EXACT or path.startswith(ALLOWED_PREFIX)):
+                      return response(404, '{"error":"Not found."}')
+                  body = None
+                  headers = {}
+                  if method == "POST":
+                      ctype = ""
+                      for k, v in (event.get("headers") or {}).items():
+                          if k.lower() == "content-type":
+                              ctype = v.split(";")[0].strip().lower()
+                      if ctype != "application/json":
+                          return response(415, '{"error":"JSON required."}')
+                      if event.get("isBase64Encoded"):
+                          return response(400, '{"error":"Invalid body."}')
+                      body = event.get("body") or "{}"
+                      if len(body.encode("utf-8")) > MAX_BODY:
+                          return response(413, '{"error":"Body too large."}')
+                      headers["Content-Type"] = "application/json"
+                  url = BACKEND + path[len("/api"):] + (("?" + query) if query else "")
+                  data = body.encode("utf-8") if body is not None else b""
+                  request = AWSRequest(method=method, url=url, data=data, headers=headers)
+                  creds = Session().get_credentials().get_frozen_credentials()
+                  SigV4Auth(creds, "execute-api", REGION).add_auth(request)
+                  prepared = request.prepare()
+                  req = urllib.request.Request(url, data=data if method == "POST" else None,
+                                               headers=dict(prepared.headers), method=method)
+                  try:
+                      with urllib.request.urlopen(req, timeout=25) as resp:
+                          return response(resp.status, resp.read())
+                  except urllib.error.HTTPError as err:
+                      return response(err.code, err.read())
+              except Exception:
+                  return response(502, '{"error":"Service unavailable."}')
+  RelayFunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !Ref RelayFunction
+      AuthType: NONE
+  RelayUrlPublicPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RelayFunction
+      Action: lambda:InvokeFunctionUrl
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+  RelayUrlInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RelayFunction
+      Action: lambda:InvokeFunction
+      Principal: '*'
+      InvokedViaFunctionUrl: true
+Outputs:
+  RelayUrl:
+    Value: !GetAtt RelayFunctionUrl.FunctionUrl
+  RelayRoleName:
+    Value: !Ref RelayRole
+  RelayFunctionName:
+    Value: !Ref RelayFunction

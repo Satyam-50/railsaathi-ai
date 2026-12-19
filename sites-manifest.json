@@ -1,0 +1,13 @@
+{
+  "entrypoint": "worker",
+  "compatibilityDate": "2026-12-19",
+  "modules": [
+    {
+      "name": "worker",
+      "type": "esm",
+      "path": "infrastructure/public-relay-worker.mjs"
+    }
+  ],
+  "assetsDirectory": "frontend/out",
+  "spa": false
+}
