@@ -105,7 +105,7 @@
 - [x] Pass 56 backend tests, 13 setup tests, frontend lint, type check and production export, SAM lint and build, and the seven-event staged smoke test.
 - [x] Update README, data sources, testing, security, AI disclosure, architecture diagram, submission description, demo script and the AWS deployment plan with an exact cost estimate for approval in docs/aws-deployment.md.
 - [ ] Complete the non-root AWS browser sign-in, then verify STS, Mumbai region, Bedrock model availability, quotas, Free Plan service eligibility and credits read-only. No deployment before explicit approval.
-- [ ] Push the verified commit to GitHub main (waiting for GitHub credential prompt if needed).
+- [x] Push the verified commit to GitHub main (`d19593d`).
 - [ ] Rotate the RailRadar key shared in chat and save the replacement through the masked live launcher.
 
 ## Windows graphical sign-in and live checks
