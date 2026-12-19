@@ -168,4 +168,6 @@
 - [x] Deploy the static Next.js export on Freebuff Sites (`railsaathi-ai-r5nvhb`) with a server-side Worker proxy `/api/*` to the relay. Source files: `infrastructure/public-relay-stack.yaml`, `infrastructure/public-relay-worker.mjs`, `sites-manifest.json`.
 - [x] Publish and test the public site at `https://railsaathi-ai-r5nvhb.freebuff.site`: homepage `200`, `/api/health` `200` with `railConfigured: false`, `/api/simulate` `200` `High risk` `-15`, `/api/journeys/abc` `404`. Chromium at 1440px and 360px showed `Comfortable`, metrics `165 / 30 / +135 min`, zero page errors and no mobile overflow.
 - [x] Update README, deployment documentation and this checklist; push the verified changes to GitHub main.
-- [ ] Hosted live railway provider remains unconfigured (`railConfigured: false`). The local RailRadar key stays in Windows Credential Manager and was not exposed to the hosted backend.
+- [x] Enable live RailRadar on the hosted Application Lambda with owner authorization: set `RAIL_PROVIDER=railradar` and add the server-side `RAILRADAR_API_KEY` environment variable through the AWS Console; Lambda encrypts environment variables at rest. No frontend, Worker or browser secret is present.
+- [x] Verify live data through the public site: `/api/health` `200` `railConfigured: true`, `/api/planner` `railradar: true`, station search `TATA`, train search `12301` Rajdhani, and train status `12301` live `running` with delay `2` min.
+- [x] Update README, deployment record and this checklist with the hosted live-provider configuration and verification.
