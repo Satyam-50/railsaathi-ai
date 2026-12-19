@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DeleteOnlyRailSaathiStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:DeleteStack",
+      "Resource": "arn:aws:cloudformation:ap-south-1:687350478026:stack/railsaathi-demo/*"
+    },
+    {
+      "Sid": "RemoveOnlyNamedChangeSet",
+      "Effect": "Allow",
+      "Action": "cloudformation:DeleteChangeSet",
+      "Resource": "arn:aws:cloudformation:ap-south-1:687350478026:changeSet/railsaathi-deploy-20261220/*"
+    }
+  ]
+}

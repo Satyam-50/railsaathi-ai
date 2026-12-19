@@ -1,0 +1,40 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateOnlyNamedChangeSetForProjectStack",
+      "Effect": "Allow",
+      "Action": "cloudformation:CreateChangeSet",
+      "Resource": [
+        "arn:aws:cloudformation:ap-south-1:687350478026:stack/railsaathi-demo/*",
+        "arn:aws:cloudformation:ap-south-1:aws:transform/Serverless-2016-10-31"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "cloudformation:ChangeSetName": "railsaathi-deploy-20261220",
+          "cloudformation:RoleArn": "arn:aws:iam::687350478026:role/railsaathi-demo-CloudFormationRole"
+        }
+      }
+    },
+    {
+      "Sid": "ReviewOnlyNamedChangeSet",
+      "Effect": "Allow",
+      "Action": "cloudformation:DescribeChangeSet",
+      "Resource": [
+        "arn:aws:cloudformation:ap-south-1:687350478026:stack/railsaathi-demo/*",
+        "arn:aws:cloudformation:ap-south-1:687350478026:changeSet/railsaathi-deploy-20261220/*"
+      ]
+    },
+    {
+      "Sid": "PassOnlyProjectCloudFormationRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::687350478026:role/railsaathi-demo-CloudFormationRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "cloudformation.amazonaws.com"
+        }
+      }
+    }
+  ]
+}

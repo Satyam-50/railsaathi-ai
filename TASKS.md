@@ -119,6 +119,25 @@
 - [x] Verify unsigned local MCP proxy initialization and tool discovery using the installed proxy with an isolated, credential-free Mumbai profile and a project-local socksio dependency for the managed runner. The five allowed tools were available. The direct public availability query returned all seven Mumbai resource types.
 - [x] Verify GitHub revision 8de51b2 with 56 backend and 23 setup tests, both Chromium suites, dependency audit and Docker SAM invocation. The managed local run skipped one Windows Credential Manager test. The Windows runner passed all 23 checks.
 
+## Final local AWS template repair · 20 December 2026
+
+- [x] Remove reserved Lambda concurrency from both source functions and verify the source template has no `ReservedConcurrentExecutions` entries.
+- [x] Fix the AWS readiness inventory syntax and derive dedicated concurrency from `infrastructure/template.yaml` instead of a hardcoded reservation requirement.
+- [x] Clean staged runtime files, rebuild final SAM artifacts and run syntax, SAM lint/build, backend, setup, frontend, smoke and browser verification.
+- [x] Complete a read-only AWS inventory with the temporary non-root `railsaathi` profile; do not deploy or change IAM permissions.
+- [x] Inspect the SAM-transformed template and add an explicit SchedulerRole for the `ScheduleV2` event.
+- [x] Replace optional in-stack role creation with exact administrator-provisioned Application, Monitor, Scheduler and CloudFormation roles. Require fixed role ARNs in the SAM parameters and keep permission boundaries outside developer control.
+
+## Final least-privilege deployment preparation · 20 December 2026
+
+- [x] Remove deployment-identity IAM role creation and policy mutation. Prepare service-specific trust documents, bounded runtime permissions, and a separate CloudFormation execution policy/boundary.
+- [x] Prepare distinct deployment, artifact-upload, change-set-execution, rollback/cleanup, cloud-testing and administrator-only artifact-cleanup IAM policy JSON files.
+- [x] Restrict the artifact policy to the dedicated encrypted bucket and project prefix; separate bucket-location reads from prefix-constrained listing and omit ACL/encryption-header conditions.
+- [x] Replace the unsupported SAM change-set option with explicit `sam package` and named CloudFormation change-set commands. Keep package upload and execution gated on separate explicit approval.
+- [x] Validate all IAM JSON documents and compact sizes against the 6,144-character customer-managed policy limit. Confirm SAM lint/build, setup tests and offline translation of 14 resources (12 unconditional; two hosting resources conditional).
+- [x] Update `docs/aws-deployment.md` with administrator-only role/bucket setup, policy attachments, exact package/change-set commands, regional wildcards, costs, Free Plan eligibility, credit expiry, and rollback/cleanup.
+- [x] Preserve the existing dirty worktree. No IAM policy, S3 bucket, artifact, change set, AWS resource, commit or push was created.
+
 ## Final Fog Mode checks · 19 December 2026
 
 - [x] [GitHub Actions](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50512477443) passed on b2bee49. The Windows runner completed all 29 setup and desktop checks. The SAM job reproduced the seven results in the recording.
@@ -130,3 +149,14 @@
 - [x] Prepare the captioned local guide cut, [shot list](docs/demo.md), [submission copy](docs/submission.md), [architecture diagram](docs/architecture.svg) and AI attribution.
 - [ ] Entrant to review the video, upload to YouTube, check the signed-out link, verify registration and submit the form.
 - [ ] After owner confirmation only, resume temporary non-root verification and read-only checks. Keep grants, costs and any deployment subject to explicit approval.
+
+## AWS Mumbai backend deployment · 20 December 2026
+
+- [x] Owner approved and provisioned the bounded IAM roles, policies and artifact bucket. Created the named change set from the existing uploaded artifact and executed it in the AWS Console because the developer role lacks `ExecuteChangeSet`, `DescribeChangeSet` and `DeleteChangeSet`.
+- [x] Confirm stack `railsaathi-demo` is `CREATE_COMPLETE` in `ap-south-1` with 12 unconditional resources; monitor disabled, Bedrock/SSM/Amplify not enabled.
+- [x] Verify signed `GET /api/health` (`200`, `railConfigured: false`), signed `POST /api/simulate` (`200`, `High risk`, margin `-15`), and unsigned denial (`403`).
+- [x] Diagnose the earlier `500`: the SAM AWS_IAM integration uses caller credentials (`arn:aws:iam::*:user/*`), so the signing identity also needs `lambda:InvokeFunction` on the Application function. The owner added the temporary inline policy `Railsaathi-CloudTesting-Invoke`; updated `infrastructure/policies/cloud-testing.json` to record the permission.
+- [x] Re-run local checks after the deployment/documentation changes: 58 backend tests, 23 setup tests, frontend lint, strict type checking and static build.
+- [x] Update README and `docs/aws-deployment.md` with the backend deployment record, IAM requirement, temporary IAM cleanup steps and remaining hosting/live-provider limits.
+- [ ] Public frontend deployment remains blocked: no authenticated server-side relay or approved hosting exists, and the static export cannot sign AWS requests. Needs an owner-approved relay with authentication, ownership checks, route restrictions, rate limits and server-only IAM credentials, plus hosting that does not require a Free Plan upgrade.
+- [ ] Live railway provider is not configured on the hosted API (`railConfigured: false`); the current template and role boundary do not allow a railway secret/SSM path. Needs separate owner-approved secret and permission changes.

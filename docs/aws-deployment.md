@@ -37,7 +37,7 @@ If this folder moves, use the standard installers. Virtual environments are mach
 - The installed AWS CLI, SAM CLI, uvx, read-only Agent Toolkit configuration and offline identity guards have been checked. They do not prove access to a cloud account.
 - The local check uses [SAM CLI in Docker](demo.md#reproduce-the-aws-portion). The desktop app does not need an AWS profile. Keep real credentials out of CI.
 
-- **Free Plan and Bedrock facts from public documentation.** The [new AWS experience service list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html) includes API Gateway, Bedrock, CloudWatch Logs, DynamoDB, EventBridge, IAM, Lambda, SNS, Systems Manager and Amplify for the Free Tier, and excludes multi-Region and cross-Region features. The [Nova Lite model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html) shows in-Region inference in `us-east-1` but only APAC cross-Region inference profiles for Mumbai, so Nova Lite would route outside `ap-south-1`. The template currently grants `bedrock:InvokeModel` only for an in-Region foundation-model ARN when `Model` is set. Leave `Model` blank (rules-only advice) until a non-root session confirms an in-Region on-demand model with `aws bedrock list-foundation-models --region ap-south-1 --profile railsaathi`. The account's credit balance, expiry and service eligibility were not queried and are not confirmed.
+- **Verified 20 December 2026 read-only AWS facts.** The [new AWS experience service list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html) includes API Gateway, CloudFormation, CloudWatch Logs, DynamoDB, EventBridge, IAM, Lambda, S3 and SNS for the Free Tier. A successful non-root session confirmed **FREE / ACTIVE**, **USD 100.00** in remaining credits, **10** regional Lambda concurrent executions and **10** unreserved executions. It also listed 87 foundation models and 50 inference profiles, plus zero DynamoDB tables and zero REST APIs. The previously verified credit expiry was **19 June 2027 at 17:30:34 UTC (23:00:34 IST)**. Availability on the Free Plan does not mean every feature or usage level is free. A model catalog result does not prove invocation rights. Keep Bedrock, monitoring, SSM, SNS subscriptions and Amplify disabled initially.
 
 ## Recovering developer access
 
@@ -49,7 +49,7 @@ The IAM reset page combines two causes. A [ChangePassword](https://docs.aws.amaz
 
 **Once developer sign-in works**, open Connect-RailSaathi-AWS.cmd and select only the developer. For an already linked non-root profile use `python -E -s -m infrastructure.aws_connection`. The profile reference is checked before a signed identity request. A length check on an ARN cannot identify root. The read-only inventory covers STS, Bedrock catalog and profiles, Lambda concurrency, DynamoDB and API Gateway inventories, and applied service quotas in ap-south-1. The [Free Tier endpoint](https://docs.aws.amazon.com/general/latest/gr/billing.html) reports account-wide credits. Unavailable data remains unverified. A catalog result does not establish model invocation rights.
 
-**Deployment remains on hold.** For the first deployment verify at least 104 unreserved Lambda concurrency units, since the template reserves three for the API and one for the monitor and [Lambda leaves 100 unreserved](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html). If that check fails, review a lower-impact template separately. Do not change quotas. Obtain explicit approval of costs, roles, changes and cleanup only after authenticated review.
+**Deployment remains on hold.** The readiness check derives dedicated concurrency from the source template. The current template has no `ReservedConcurrentExecutions` entries, so both functions use the account's shared unreserved pool, not dedicated capacity. Shared availability is not a guarantee of immediate capacity and is not a deployment-cost ceiling. Do not change quotas. Obtain explicit approval of costs, roles, changes and cleanup only after authenticated review.
 
 ## Sign-in and Codex
 
@@ -75,79 +75,270 @@ The [template](../infrastructure/template.yaml) describes proposed resources. Th
 | Component | Controls in source | Test after separate approval |
 |---|---|---|
 | Regional REST API | AWS_IAM on GET and POST below /api. Throttle 3 requests/s, burst 6. Data tracing off. JSON body capped at 16 KiB by the handler. | Deny unsigned calls. Check an approved SigV4 caller, invalid JSON, unexpected fields, oversize bodies and a small controlled throttle test. |
-| API Lambda | Python 3.12, 256 MB, 20 s, concurrency 3. GetItem and PutItem on Journeys only. Optional Bedrock InvokeModel on one specified foundation model. | Verify reserved concurrency quota first. Leave Model blank. |
-| Monitor Lambda | 256 MB, 55 s, concurrency 1. Scan and PutItem on Journeys and Publish on Alerts only. EventBridge Scheduler defaults to DISABLED. | Confirm zero scheduled invocations. Five-minute polling would add 8,640 scheduled starts in 30 days, before retries. |
+| API Lambda | Python 3.12, 256 MB, 20 s, shared unreserved concurrency. GetItem and PutItem on Journeys only. Optional Bedrock InvokeModel on one specified foundation model. | Leave Model blank. Shared capacity is not dedicated. |
+| Monitor Lambda | 256 MB, 55 s, shared unreserved concurrency. Scan and PutItem on Journeys and Publish on Alerts only. EventBridge Scheduler defaults to DISABLED. | Confirm zero scheduled invocations. Five-minute polling would add 8,640 scheduled starts in 30 days, before retries. |
 | DynamoDB and SNS | On demand, 10 read and 5 write request units/s maximum. Application expiry after 24 h plus delayed physical TTL deletion. No email subscription created. | Use synthetic trips. Check expiry, conflicting writes, replay and recovery. Obtain consent before subscribing an owner mailbox. |
 | Parameters and CloudWatch | Optional paths for existing SSM SecureStrings under /railsaathi/. GetParameter on those paths only. Each role writes to its own seven-day log group. | Review logs for sensitive material. Check decryption requirements separately for customer-managed KMS keys. |
 | Amplify | No hosting unless SignedProxyOrigin is provided. Optional static app, manual demo branch, automatic builds off. | Requires a separately supplied authenticated server-side relay with scoped execute-api:Invoke and SigV4 signing. A plain Amplify rewrite cannot sign a request. |
 
 The relay is outside this project. Keep the browser on same-origin /api. Never put IAM credentials, owner tokens or railway keys in the static export. The relay must authenticate users, enforce ownership and restrict routes, including blocking browser access to the owner subscription operation. Review cookies, CSRF, rate limits and POST forwarding before enabling it.
 
-## Deployment plan for approval · 19 December 2026
+## AWS Mumbai backend deployment · 20 December 2026
 
-This proposed plan has not been executed. Recheck actual service eligibility and pricing before requesting approval.
+The backend stack was deployed in `ap-south-1` after the owner approved cloud actions and provisioned the IAM roles, boundary policies and artifact bucket. The deployment used temporary non-root browser credentials for the `railsaathi` profile and no permanent access keys.
 
-### Preconditions (read-only, before any change)
+- **Stack:** `railsaathi-demo` — `CREATE_COMPLETE`, all 12 unconditional resources created. The conditional `Hosting` and `DemoBranch` Amplify resources were not created because `SignedProxyOrigin` is blank.
+- **API:** `https://v9l3sueav1.execute-api.ap-south-1.amazonaws.com/Prod/api` (AWS_IAM on GET and POST).
+- **Owner topic:** `arn:aws:sns:ap-south-1:687350478026:railsaathi-demo-alerts`.
+- **Monitoring:** `MonitorState=DISABLED`. **Bedrock, SSM and Amplify:** not enabled. **Provider:** `gateway` with blank `RailUrl`, so `/health` returns `railConfigured: false`.
+- **Signed smoke checks:** `GET /api/health` returned `200 {"ok": true, "railConfigured": false}`. `POST /api/simulate` for the Tatanagar → Howrah → New Jalpaiguri sample returned `200` with `risk: "High risk"`, `margin: -15`, `quality: "Fresh"` and later-train options. Unsigned `GET /api/health` returned `403`.
+- **IAM finding:** The SAM-generated integration uses `credentials: arn:aws:iam::*:user/*`, so API Gateway signs the Lambda call with the caller's credentials. A signing identity therefore needs `lambda:InvokeFunction` on `railsaathi-demo-Application` in addition to `execute-api:Invoke`. The owner added a temporary inline policy `Railsaathi-CloudTesting-Invoke` to `RailSaathi-Developer` with that permission. `infrastructure/policies/cloud-testing.json` now records the required permission.
+- **Frontend hosting:** not deployed. No authenticated side relay exists, and the static export cannot sign AWS requests. The public frontend remains blocked until an owner-approved server-side relay with user authentication, per-journey ownership checks, restricted routes, CSRF/cookie review, rate limits and IAM credentials held only on the server is provisioned, together with a hosting service available without upgrading the AWS Free Plan. Do not put AWS credentials or railway keys in `NEXT_PUBLIC` variables or the static export.
+- **Live railway provider:** not configured on the deployed API (`railConfigured: false`). The current runtime boundary and role policies do not allow SSM, and the deployed template has no railway key setting. Enabling RailRadar live data requires an administrator-approved change to the secret path and minimal role permissions, plus a new change set.
 
-1. Complete the browser sign-in with an existing non-root identity using `aws login --profile railsaathi --region ap-south-1`, then verify the caller ARN does not end in `:root`. Sign out of any root session.
-2. Run the read-only checks in the connectivity section: STS, Bedrock model list, inference profiles and toolkit skill count. Also check service quotas (Lambda concurrent executions, API Gateway throttles), Free Plan service eligibility and the actual credit balance and expiry in the AWS console. Record results without account identifiers in chat or commits.
-3. Confirm the identity has permission to create CloudFormation stacks, IAM roles and policies, Lambda functions, an API Gateway REST API, a DynamoDB table, an SNS topic, EventBridge Scheduler schedules, CloudWatch log groups and an S3 artifact bucket. Do not grant new permissions; stop if approval is needed.
+### Locked initial deployment settings
 
-### Stack to deploy
+- Stack `railsaathi-demo`, region `ap-south-1`, profile `railsaathi`.
+- Python 3.12, two shared-pool Lambda functions, no reserved concurrency; the verified account has 10 shared regional executions.
+- API Gateway REST API with AWS_IAM authorization, 3 requests/s, burst 6, tracing disabled.
+- DynamoDB on-demand with existing 10 read / 5 write request-units-per-second caps and TTL.
+- Schedule resource present but `DISABLED`; no automatic monitoring invocations.
+- SNS topic only; no subscribers. No Bedrock, SSM parameters or Amplify resources.
+- Gateway provider, empty external provider settings and synthetic test data only.
+- Runtime roles and the CloudFormation service role are administrator-provisioned with required boundaries. The stack cannot create, update or attach IAM policies.
 
-Region `ap-south-1`, stack name `railsaathi-demo`, template `infrastructure/template.yaml` after `python infrastructure/stage.py` and `sam build`.
+### Prepared IAM files
 
-| Resource | Proposed setting | Monthly cost estimate |
-|---|---|---|
-| API Gateway REST API `Gateway` | Regional, AWS_IAM on GET and POST, throttle 3/s, burst 6, tracing off | $0.035 for 10,000 requests |
-| Application Lambda `Application` | Python 3.12, 256 MB, 20 s timeout, 3 reserved executions | $0.010 for 10,000 short calls |
-| Monitor Lambda `Monitor` | Python 3.12, 256 MB, 55 s timeout, 1 reserved execution; schedule DISABLED | $0 with the schedule disabled |
-| DynamoDB `Journeys` | On-demand, max 10 read and 5 write units/s, TTL on `expires` | $0.002 for 10,000 reads and 1,000 writes |
-| SNS topic `Alerts` | No email subscription until approved separately | $0 (no email delivery) |
-| CloudWatch log groups | Two groups with seven-day retention | $0.05 for 0.1 GB |
-| Amplify hosting `Hosting` and `DemoBranch` | Omitted unless `SignedProxyOrigin` is supplied; the relay is outside this project | $0.25 if enabled |
-| Bedrock | `Model` left blank; no model invocation | $0 |
-| S3 SAM artifacts | Small staged package, lifecycle not set yet | About $0.01 or less |
+The policy JSON is in [infrastructure/policies/](../infrastructure/policies/). All policy documents use the locally verified account identifier in ARNs; it is intentionally not repeated in this report.
 
-**Estimated monthly total:** about **$0.10** for the private API without hosting, or about **$0.35** with Amplify, before Free Plan allowances, credits and tax. This assumes the monitor schedule stays disabled, 10,000 test requests per month, small logs and no Bedrock calls. It is not a cap. The $100 credit balance and eligibility are not confirmed. The existing illustrative table below has the rate sources and assumptions.
+| File | Purpose / attachment |
+|---|---|
+| [runtime-boundary.json](../infrastructure/policies/runtime-boundary.json) | Required permissions boundary for the Application, Monitor and Scheduler roles. Allows only the two project log streams, the fixed DynamoDB table, the fixed SNS topic and invocation of the Monitor Lambda. It does not allow SSM or Bedrock. |
+| [application-trust.json](../infrastructure/policies/application-trust.json), [monitor-trust.json](../infrastructure/policies/monitor-trust.json), [scheduler-trust.json](../infrastructure/policies/scheduler-trust.json) | Exact service principals for the administrator-created runtime roles. |
+| [application-role-policy.json](../infrastructure/policies/application-role-policy.json), [monitor-role-policy.json](../infrastructure/policies/monitor-role-policy.json), [scheduler-role-policy.json](../infrastructure/policies/scheduler-role-policy.json) | Role-specific inline policies; app and monitor roles are trusted only by Lambda, scheduler role only by Scheduler. |
+| [cloudformation-trust.json](../infrastructure/policies/cloudformation-trust.json) | Trust policy for the dedicated CloudFormation service role. |
+| [cloudformation-execution-policy.json](../infrastructure/policies/cloudformation-execution-policy.json) | Attach to the CloudFormation service role and also set as its required boundary. Manages only named Lambda, DynamoDB, SNS, log, Scheduler, and S3 resources, plus API Gateway in Mumbai; passes only the exact runtime roles to their designated services. |
+| [deployment-access.json](../infrastructure/policies/deployment-access.json) | Deployment identity: upload is separate; this policy creates/reviews only the named change set for the named stack and passes only the CloudFormation role. It does not execute or delete a stack. |
+| [artifact-upload.json](../infrastructure/policies/artifact-upload.json) | SAM package read/upload limited to the dedicated bucket and `railsaathi-demo/artifacts/` prefix. |
+| [change-set-execute.json](../infrastructure/policies/change-set-execute.json) | Separate, later approval to execute only the named change set. Do not attach before the change set is reviewed and execution is approved. |
+| [rollback-cleanup.json](../infrastructure/policies/rollback-cleanup.json) | Separately approved permission to delete this stack or the named change set. |
+| [cloud-testing.json](../infrastructure/policies/cloud-testing.json) | Optional read-only test access: API invocation routes, `lambda:InvokeFunction` on the Application function (required because SAM uses caller credentials for AWS_IAM integration), project logs, table reads and stack inspection. |
+| [artifact-cleanup-admin.json](../infrastructure/policies/artifact-cleanup-admin.json) | Administrator-only cleanup of the artifact prefix and dedicated bucket. Never attach to the deployment identity. |
 
-### Approval request
+No deployment identity is permitted `iam:CreateRole`, `iam:PutRolePolicy`, `iam:AttachRolePolicy`, `iam:DetachRolePolicy`, `iam:UpdateAssumeRolePolicy`, or permission-boundary creation/modification. That removes the ability to create a differently trusted role or rewrite a role policy. `iam:PassRole` is split by principal: the deployment identity passes only the exact CloudFormation role to CloudFormation; the CloudFormation role passes only the two Lambda roles to Lambda and the Scheduler role to Scheduler. Each has an exact role ARN and `iam:PassedToService` condition.
 
-Approve or reject each step separately:
+**Wildcard review:** `apigateway:GET/POST/PUT/PATCH/DELETE` on `/restapis/*` is confined to `ap-south-1`, but API Gateway generates an opaque API ID after creation. The POST to `/restapis` is separately conditioned on `apigateway:Request/ApiName = railsaathi-demo`; regional subresource paths cannot be narrowed to the new API ID in a first-stack policy. The read-only inventory found no existing REST APIs, reducing—but not eliminating—the practical exposure. `logs:DescribeLogGroups` uses `Resource: "*"` because the API is account/region list-style; it is restricted by `aws:RequestedRegion = ap-south-1`. Log-stream ARNs use `log-stream:*` (and the log-group read ARN suffix `:*`) because AWS generates stream names; the group name remains exact. S3 object ARNs end in `railsaathi-demo/artifacts/*` because SAM uses content-derived object keys; the bucket and prefix are fixed and other prefixes are denied. `execute-api:Invoke` uses an unknown API-ID wildcard, restricted to this region, the `Prod` stage, GET/POST and `/api/*`. CloudFormation stack/change-set ARN suffixes represent generated IDs for the exact fixed stack and change-set names. The CloudFormation transform ARN contains `aws` as the account component by AWS design; it is an exact resource, not a wildcard. No action-name wildcards or broad service-wide `*` resources are used except the single regional `DescribeLogGroups` permission.
 
-1. **Artifact upload:** `sam deploy --guided` creates an S3 bucket or reuses one for the staged Lambda package.
-2. **Stack creation:** `sam deploy --guided --stack-name railsaathi-demo --region ap-south-1 --capabilities CAPABILITY_IAM --parameter-overrides RailProvider=railradar RailUrl='' RailParameter='' MonitorParameter='' MonitorState=DISABLED Model='' SignedProxyOrigin=''`. Keep monitoring disabled, hosting omitted and parameters empty for the first deploy. The RailRadar key is supplied later through an approved SSM SecureString parameter, never in a parameter value, chat or commit.
-3. **Post-deploy verification:** signed request with the approved identity, health endpoint, five synthetic transfer cases, year rollover, IAM denial for unsigned calls, oversize body rejection and throttle check. No real passenger data.
-4. **Optional later steps, each with separate approval:** create SSM SecureString `/railsaathi/railradar` and `/railsaathi/monitor`, confirm one SNS email subscription, enable the monitor schedule, choose an in-Region Bedrock model, enable Amplify with an authenticated SigV4 relay, and set a billing alarm.
-5. **Teardown after the demo:** disable the schedule and remove the stack and test subscriptions with owner confirmation. Verify no pending schedule, subscription or billable storage remains.
+There are no ACL headers or `s3:x-amz-acl` permission conditions. The artifact bucket uses default SSE-S3 encryption, so package upload does not need to send an encryption header. No encryption condition is placed on object reads or multipart cleanup. The template does not enable Bedrock, SSM, monitoring or hosting; if optional integrations are considered later, the runtime boundary and separate permissions must first be reviewed and changed by an administrator.
 
-Stop immediately if the plan requires an upgrade, creating permissions the identity lacks, IAM grants beyond stack roles, or spending above this estimate.
+### Administrator-only setup (owner-run before deployment)
 
-## Approval and rollout
+Use an existing, named, non-root administrator session—never root CLI credentials or permanent keys. Use the same project account. IAM is global, so do not apply a region condition to IAM operations. The owner ran these steps before deployment; the commands remain for audit and rebuild. Re-running them now still requires the owner's explicit approval. `<approved-admin-profile>` and `<approved-developer-principal>` are operator-supplied names, not profile credentials or policy wildcards.
 
-1. Run the local rehearsal. Inspect the transformed roles, permissions, resources, dependency versions and artifact contents. Keep the prior passing commit, template, parameter **names** and web export for rollback.
-2. With the owner, check the actual plan, expiry, [supported services](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html), quotas and current Mumbai rates. Agree on the spend threshold, alert recipients and teardown time. Stop if an upgrade is required.
-3. Obtain explicit approval for permissions, costs, artifact uploads, change set creation and deployment. Review generated IAM and replacements before execution. No deployment command runs in setup or CI.
-4. First test a time-limited backend with synthetic data in ap-south-1. Keep MonitorState DISABLED and RailParameter, MonitorParameter, Model and SignedProxyOrigin empty. Verify the signed health request, five transfer cases and year rollover. Review errors, latency and throttles.
-5. Add integrations only under separate approvals. Use a licensed rail provider and an existing named parameter. For owner alerts add a different MonitorParameter, confirm the SNS destination, opt in a single test trip and review the expected polling volume before enabling the schedule. Test the authenticated relay before publishing frontend/out. Keep Bedrock optional.
+1. Create customer-managed policies from the local JSON files: runtime boundary named `railsaathi-execution-boundary`; CloudFormation policy/boundary named `railsaathi-cloudformation-execution`; deployment access, artifact upload, execute, cleanup and testing policies with matching descriptive names. Create `artifact-cleanup-admin` for administrator-only use. Attach no policy to the deployment identity until separately approved.
+2. Create `railsaathi-demo-ApplicationRole`, `railsaathi-demo-MonitorRole`, and `railsaathi-demo-SchedulerRole` with their matching trust JSON and `railsaathi-execution-boundary` as `--permissions-boundary`. Add each role's inline permissions from the corresponding `*-role-policy.json`. Do not add managed AWS policies.
+3. Create `railsaathi-demo-CloudFormationRole` with `cloudformation-trust.json`, set `railsaathi-cloudformation-execution` as its boundary, and attach that same customer-managed policy as its only permissions policy. It must not be trusted by the developer identity.
+4. Create the dedicated artifact bucket `railsaathi-demo-artifacts-<verified-account-id>-ap-south-1` in Mumbai. Enable all four Block Public Access settings, BucketOwnerEnforced ownership, and default SSE-S3. Do not set ACLs or public policies. The policy files use the exact locally verified account ID.
+5. Before attachment, confirm the role trust, boundary ARNs and names in the template match. IAM does not expose a `iam:PermissionsBoundary` condition for `iam:PassRole`; therefore the administrator must verify the boundary values on all four roles before granting deployment access. The deployment identity should receive only `deployment-access` and `artifact-upload` for the approved window. Testing, execute, rollback, cleanup and artifact deletion are separate approvals. The administrator must remove the time-limited grants after use.
 
-## Rollback and cleanup
+For clarity, the following commands show the exact administrator-side sequence. They provision resources and therefore remain unapproved. Run IAM commands only with the approved named non-root administrator profile. The account ID is captured into a variable and is not echoed:
 
-- On unexpected traffic, errors or cost, stop new test traffic and disable scheduling within the approved scope. Record the failed revision and check for in-flight retries. Do not loosen IAM to work around a failure.
-- Allow CloudFormation rollback. If a completed change regresses, obtain approval for a change set using the last passing artifact and parameter names. Inspect replacements and preserve required records before execution. Restore the matching hosting artifact, then repeat the signed smoke tests.
-- For teardown, confirm scope and backups with the owner. Disable monitoring and revoke test access. Remove approved test subscriptions and stack resources, including optional hosting. Review failed deletions, artifact buckets and object versions, residual log groups, alarms, relay resources and parameter ownership. Preserve unrelated, shared and externally managed resources. Verify no pending schedule, subscriptions or metered storage remain and revisit billing after reporting catches up.
+```powershell
+$admin = '<approved-admin-profile>'
+$accountId = aws sts get-caller-identity --query Account --output text --profile $admin
+$runtimeBoundary = "arn:aws:iam::${accountId}:policy/railsaathi-execution-boundary"
+$cfnPolicy = "arn:aws:iam::${accountId}:policy/railsaathi-cloudformation-execution"
 
-## Illustrative 30-day estimate
+aws iam create-policy --policy-name railsaathi-execution-boundary `
+  --policy-document file://infrastructure/policies/runtime-boundary.json --profile $admin
+aws iam create-policy --policy-name railsaathi-cloudformation-execution `
+  --policy-document file://infrastructure/policies/cloudformation-execution-policy.json --profile $admin
 
-Local RailSaathi costs **$0 in AWS usage**. For a future restricted demonstration, this example uses public USD rate examples before free allowances, credits or tax. Rates vary by region. Reprice in the [AWS Pricing Calculator](https://calculator.aws/) for Mumbai at approval time.
+aws iam create-role --role-name railsaathi-demo-ApplicationRole `
+  --assume-role-policy-document file://infrastructure/policies/application-trust.json `
+  --permissions-boundary $runtimeBoundary --profile $admin
+aws iam put-role-policy --role-name railsaathi-demo-ApplicationRole `
+  --policy-name RailSaathiApplicationAccess `
+  --policy-document file://infrastructure/policies/application-role-policy.json --profile $admin
 
-| Service | Example volume and rate | USD |
+aws iam create-role --role-name railsaathi-demo-MonitorRole `
+  --assume-role-policy-document file://infrastructure/policies/monitor-trust.json `
+  --permissions-boundary $runtimeBoundary --profile $admin
+aws iam put-role-policy --role-name railsaathi-demo-MonitorRole `
+  --policy-name RailSaathiMonitorAccess `
+  --policy-document file://infrastructure/policies/monitor-role-policy.json --profile $admin
+
+aws iam create-role --role-name railsaathi-demo-SchedulerRole `
+  --assume-role-policy-document file://infrastructure/policies/scheduler-trust.json `
+  --permissions-boundary $runtimeBoundary --profile $admin
+aws iam put-role-policy --role-name railsaathi-demo-SchedulerRole `
+  --policy-name RailSaathiSchedulerAccess `
+  --policy-document file://infrastructure/policies/scheduler-role-policy.json --profile $admin
+
+aws iam create-role --role-name railsaathi-demo-CloudFormationRole `
+  --assume-role-policy-document file://infrastructure/policies/cloudformation-trust.json `
+  --permissions-boundary $cfnPolicy --profile $admin
+aws iam attach-role-policy --role-name railsaathi-demo-CloudFormationRole `
+  --policy-arn $cfnPolicy --profile $admin
+
+foreach ($role in @('railsaathi-demo-ApplicationRole', 'railsaathi-demo-MonitorRole', 'railsaathi-demo-SchedulerRole')) {
+  $actualBoundary = aws iam get-role --role-name $role `
+    --query 'Role.PermissionsBoundary.PermissionsBoundaryArn' --output text --profile $admin
+  if ($actualBoundary -ne $runtimeBoundary) { throw "Required runtime boundary missing on $role" }
+}
+$actualCfnBoundary = aws iam get-role --role-name railsaathi-demo-CloudFormationRole `
+  --query 'Role.PermissionsBoundary.PermissionsBoundaryArn' --output text --profile $admin
+if ($actualCfnBoundary -ne $cfnPolicy) { throw 'Required CloudFormation boundary missing' }
+```
+
+Create the deployment, artifact, execute, rollback, testing and artifact-cleanup managed policies from their matching JSON files using `aws iam create-policy`. Attach `deployment-access` and `artifact-upload` only to the exact reviewed developer IAM user or role, using `aws iam attach-user-policy` or `aws iam attach-role-policy` as appropriate. Do not attach the other policies in advance. Attach `change-set-execute` only after the reviewed change set has explicit execution approval; attach `rollback-cleanup` only for approved teardown. Keep `cloud-testing` read-only and time-limited. Keep `artifact-cleanup-admin` restricted to the administrator.
+
+Bucket provisioning commands, also administrator-only and prepared for the owner's deployment:
+
+```powershell
+$bucket = "railsaathi-demo-artifacts-${accountId}-ap-south-1"
+aws s3api create-bucket --bucket $bucket --region ap-south-1 `
+  --create-bucket-configuration LocationConstraint=ap-south-1 --profile $admin
+aws s3api put-bucket-ownership-controls --bucket $bucket `
+  --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]' `
+  --region ap-south-1 --profile $admin
+aws s3api put-bucket-public-access-block --bucket $bucket `
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true `
+  --region ap-south-1 --profile $admin
+aws s3api put-bucket-encryption --bucket $bucket `
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}' `
+  --region ap-south-1 --profile $admin
+```
+
+If the exact bucket name is already owned, stop; do not reuse it. Select a new dedicated name, update the three relevant policy JSON files, and revalidate them before asking for approval.
+
+The customer-managed policy limit is 6,144 non-whitespace characters per policy. The files are intentionally split by trust boundary and purpose; local validation records their compact sizes. AWS IAM Access Analyzer policy validation is a separate cloud check. It was not available to the developer identity, so local JSON/action/resource checks are not represented as AWS validation or deployment authorization.
+
+### Exact local preparation and change-set flow
+
+The installed SAM CLI help was checked: it has no `--change-set-name` option. Use `sam package`, then AWS CloudFormation `create-change-set`. `sam package` uploads artifacts, so it remains blocked until both the dedicated bucket and upload approval exist. No `sam deploy` command is used.
+
+```powershell
+$accountId = aws sts get-caller-identity --query Account --output text --profile railsaathi
+$artifactBucket = "railsaathi-demo-artifacts-${accountId}-ap-south-1"
+$applicationRoleArn = "arn:aws:iam::${accountId}:role/railsaathi-demo-ApplicationRole"
+$monitorRoleArn = "arn:aws:iam::${accountId}:role/railsaathi-demo-MonitorRole"
+$schedulerRoleArn = "arn:aws:iam::${accountId}:role/railsaathi-demo-SchedulerRole"
+$cloudFormationRoleArn = "arn:aws:iam::${accountId}:role/railsaathi-demo-CloudFormationRole"
+
+python infrastructure\stage.py
+sam build --template-file infrastructure\template.yaml
+sam package --template-file .aws-sam\build\template.yaml `
+  --s3-bucket $artifactBucket `
+  --s3-prefix railsaathi-demo/artifacts `
+  --region ap-south-1 --profile railsaathi `
+  --output-template-file .aws-sam\packaged-template.yaml
+
+aws cloudformation create-change-set `
+  --stack-name railsaathi-demo `
+  --change-set-name railsaathi-deploy-20261220 `
+  --change-set-type CREATE `
+  --template-body file://.aws-sam/packaged-template.yaml `
+  --role-arn $cloudFormationRoleArn `
+  --parameters `
+    ParameterKey=ApplicationRoleArn,ParameterValue=$applicationRoleArn `
+    ParameterKey=MonitorRoleArn,ParameterValue=$monitorRoleArn `
+    ParameterKey=SchedulerRoleArn,ParameterValue=$schedulerRoleArn `
+    ParameterKey=RailProvider,ParameterValue=gateway `
+    ParameterKey=RailUrl,ParameterValue= `
+    ParameterKey=RailParameter,ParameterValue= `
+    ParameterKey=MonitorParameter,ParameterValue= `
+    ParameterKey=MonitorState,ParameterValue=DISABLED `
+    ParameterKey=Model,ParameterValue= `
+    ParameterKey=SignedProxyOrigin,ParameterValue= `
+  --region ap-south-1 --profile railsaathi
+
+aws cloudformation wait change-set-create-complete `
+  --stack-name railsaathi-demo --change-set-name railsaathi-deploy-20261220 `
+  --region ap-south-1 --profile railsaathi
+aws cloudformation describe-change-set `
+  --stack-name railsaathi-demo --change-set-name railsaathi-deploy-20261220 `
+  --region ap-south-1 --profile railsaathi
+```
+
+The change set name is identical to the IAM change-set ARN and condition. The command intentionally omits `--capabilities`: the revised SAM template creates no IAM resources. Inspect every resource and replacement in `describe-change-set`. The separate execute permission is not included in the initial deployment attachment; request it only after this review and an explicit execution approval.
+
+The installed SAM Translator 1.118.0 was run locally against the current source, with placeholder S3 code locations and no AWS calls. It expanded 14 resources: the 12 unconditional resources listed below plus conditional `Hosting` (`AWS::Amplify::App`) and `DemoBranch` (`AWS::Amplify::Branch`). With the blank `SignedProxyOrigin`, the condition is false, so the first stack should create exactly these 12: `Journeys` (`AWS::DynamoDB::Table`), `Alerts` (`AWS::SNS::Topic`), `ApplicationLogs` and `MonitorLogs` (`AWS::Logs::LogGroup`), `Application` and `Monitor` (`AWS::Lambda::Function`), `ApplicationReadPermissionProd` and `ApplicationAssessPermissionProd` (`AWS::Lambda::Permission`), `MonitorCheck` (`AWS::Scheduler::Schedule`), `Gateway` (`AWS::ApiGateway::RestApi`), `GatewayDeployment<hash>` (`AWS::ApiGateway::Deployment`) and `GatewayProdStage` (`AWS::ApiGateway::Stage`). API resources and methods are embedded in the imported REST API body; they are not separate CloudFormation resources. Runtime and CloudFormation IAM roles are administrator-managed outside the stack. No model invocation, parameter, alarm, subscription or hosted monitoring resource is created. The server-side change set remains the final authority before execution.
+
+Using `sam package` with the explicit bucket and then direct `cloudformation create-change-set` does not invoke SAM's guided deployment workflow or create an additional SAM-managed artifact stack.
+
+### Free Plan eligibility and costs
+
+The official [Free Tier supported-services list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html) includes every required service for this design: API Gateway, CloudFormation, CloudWatch Logs, DynamoDB, EventBridge/Scheduler, IAM, Lambda, S3 and SNS. IAM and CloudFormation have no per-resource runtime charge. The remaining services are still subject to usage pricing and Free Plan limits; service availability is not a promise of zero cost. No cross-region capability, SNS subscriber, Bedrock call or Amplify hosting is part of this deployment.
+
+Indicative 30-day Mumbai estimate before credits, Free Tier allowances and tax:
+
+| Service | Assumption and public rate basis | Estimate |
 |---|---|---:|
-| [API Gateway REST](https://aws.amazon.com/api-gateway/pricing/) | 10,000 requests at $3.50 per million | 0.0350 |
-| [Lambda](https://aws.amazon.com/lambda/pricing/) | 10,000 × 0.25 GB × 0.2 s at $0.0000166667 per GB-second, plus $0.20 per million requests | 0.0103 |
-| [DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/) | 10,000 read units and 1,000 write units at $0.125 and $0.625 per million | 0.0019 |
-| [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) | 0.1 GB of logs at an assumed $0.50/GB | 0.0500 |
-| [Amplify static hosting](https://aws.amazon.com/amplify/pricing/) | 10 standard build minutes at $0.01, 1 GB served at $0.15 and 0.1 GB-month at $0.023 | 0.2523 |
-| **Illustrative subtotal** | **About $0.10 without Amplify, $0.35 with it** | **0.3495** |
+| [API Gateway REST](https://aws.amazon.com/api-gateway/pricing/) | 10,000 requests at the published regional estimate of $3.50 per million | $0.0350 |
+| [Lambda](https://aws.amazon.com/lambda/pricing/) | 10,000 requests, 0.25 GB × 0.2 s each, request charge plus compute | $0.0103 |
+| [DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/) | 10,000 read units and 1,000 write units at $0.125 / million reads and $0.625 / million writes | $0.0019 |
+| [CloudWatch Logs](https://aws.amazon.com/cloudwatch/pricing/) | 0.1 GB ingestion at an assumed $0.50 / GB; seven-day retention | $0.0500 |
+| [S3](https://aws.amazon.com/s3/pricing/) | Small staged package, under 20 MB-month and a few requests | <$0.001 |
+| IAM, CloudFormation, SNS topic, disabled Scheduler | No IAM/CloudFormation resource charge; no topic deliveries or schedule invocations | $0.0000 |
+| **Estimated total** | **Low-volume gross scenario; before plan credits, allowances and tax** | **about $0.10–0.13** |
 
-The example assumes the monitor is disabled. It excludes artifact storage, retained data, extra transfer, the signing relay, authentication, secret storage, notifications, external providers, Bedrock and unexpected traffic. The subtotal is an estimate, never a cap or a guarantee of Free Plan eligibility. No balance or credits were queried.
+These are public AWS Mumbai price-index assumptions checked 20 December 2026; the AWS Pricing API was not authorized to the developer identity. This is not a live quote, usage cap or guarantee that Free Plan credits apply to every usage category. It excludes unexpected requests, log growth, retained artifacts, data transfer and future integrations. The monitor is disabled; if enabled at five-minute intervals it can start up to 8,640 times per 30 days before retries. Recheck the [AWS Pricing Calculator](https://calculator.aws/) at approval time.
+
+The previously verified account state was FREE / ACTIVE with USD 100.00 credits expiring 19 June 2027 at 23:00:34 IST. Confirm the current balance and expiry in AWS Settings before any approved spend. Do not upgrade the plan or create permanent access keys.
+
+### Test, rollback and cleanup
+
+The owner's approved [cloud-testing.json](../infrastructure/policies/cloud-testing.json) permissions allow signed invocation of only GET/POST `/Prod/api/*`, the Application invocation required by the caller-credentials integration, reads of project log streams, read-only verification of the fixed table, and stack inspection. They do not allow data writes or broad service access. Test synthetic cases only.
+
+**Temporary IAM cleanup.** After testing, an administrator should remove the inline policy `Railsaathi-CloudTesting-Invoke` from `RailSaathi-Developer` and detach the temporary managed policies `railsaathi-deployment-access`, `railsaathi-artifact-upload`, `railsaathi-change-set-execute` and `railsaathi-cloud-testing`. Remove the temporary `railsaathi-provisioner` role when IAM provisioning is finished. Keep `railsaathi-demo-ApplicationRole`, `railsaathi-demo-MonitorRole`, `railsaathi-demo-SchedulerRole` and `railsaathi-demo-CloudFormationRole` while the stack exists. Detach and delete temporary policies only after confirming they are unused. Do not delete the stack roles or bucket until teardown is approved.
+
+For an approved failed stack cleanup, first stop test traffic and let CloudFormation complete its automatic rollback. To remove an unused failed change set:
+
+```powershell
+aws cloudformation delete-change-set --stack-name railsaathi-demo `
+  --change-set-name railsaathi-deploy-20261220 --region ap-south-1 --profile railsaathi
+```
+
+After explicit teardown approval and attaching `rollback-cleanup.json`:
+
+```powershell
+aws cloudformation delete-stack --stack-name railsaathi-demo `
+  --region ap-south-1 --profile railsaathi
+aws cloudformation wait stack-delete-complete --stack-name railsaathi-demo `
+  --region ap-south-1 --profile railsaathi
+```
+
+After the stack-delete waiter succeeds, an administrator separately removes the external roles and permissions, then empties the artifact prefix and deletes the dedicated bucket. Example role cleanup:
+
+```powershell
+$admin = '<approved-admin-profile>'
+$accountId = aws sts get-caller-identity --query Account --output text --profile $admin
+$runtimeBoundary = "arn:aws:iam::${accountId}:policy/railsaathi-execution-boundary"
+$cfnPolicy = "arn:aws:iam::${accountId}:policy/railsaathi-cloudformation-execution"
+$bucket = "railsaathi-demo-artifacts-${accountId}-ap-south-1"
+
+aws iam delete-role-policy --role-name railsaathi-demo-ApplicationRole `
+  --policy-name RailSaathiApplicationAccess --profile $admin
+aws iam delete-role --role-name railsaathi-demo-ApplicationRole --profile $admin
+aws iam delete-role-policy --role-name railsaathi-demo-MonitorRole `
+  --policy-name RailSaathiMonitorAccess --profile $admin
+aws iam delete-role --role-name railsaathi-demo-MonitorRole --profile $admin
+aws iam delete-role-policy --role-name railsaathi-demo-SchedulerRole `
+  --policy-name RailSaathiSchedulerAccess --profile $admin
+aws iam delete-role --role-name railsaathi-demo-SchedulerRole --profile $admin
+aws iam detach-role-policy --role-name railsaathi-demo-CloudFormationRole `
+  --policy-arn $cfnPolicy --profile $admin
+aws iam delete-role --role-name railsaathi-demo-CloudFormationRole --profile $admin
+aws iam delete-policy --policy-arn $runtimeBoundary --profile $admin
+aws iam delete-policy --policy-arn $cfnPolicy --profile $admin
+
+aws s3 rm "s3://${bucket}/railsaathi-demo/artifacts/" --recursive `
+  --region ap-south-1 --profile $admin
+```
+
+Before `delete-bucket`, inspect and abort any incomplete multipart uploads under the exact artifact prefix, verify the bucket is empty, then run `aws s3api delete-bucket --bucket $bucket --region ap-south-1 --profile $admin`. Also detach/delete the temporary deployment, artifact, testing, execute, cleanup and admin-cleanup policies only after confirming they are no longer attached or used. Do not delete shared or unrelated resources. Recheck billing after usage reporting catches up. Do not execute rollback, cleanup, uploads or any CloudFormation change without the relevant explicit approval.
+
+### Hackathon submission readiness
+
+The official [Winter Hacks event page](https://www.wemakedevs.org/aws/winter) lists the deadline as midnight IST on 20 December 2026. Its [submission rules](https://www.wemakedevs.org/aws/winter/rules) require a public repository, a short writeup explaining the problem/build/AWS role, and a YouTube demo under three minutes with a signed-out-accessible link, submitted through the event form. The local demo and submission materials remain the safe fallback; a cloud deployment is not a prerequisite to make unsupported hosting claims.

@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ExecuteOnlyReviewedRailSaathiChangeSet",
+      "Effect": "Allow",
+      "Action": "cloudformation:ExecuteChangeSet",
+      "Resource": [
+        "arn:aws:cloudformation:ap-south-1:687350478026:stack/railsaathi-demo/*",
+        "arn:aws:cloudformation:ap-south-1:687350478026:changeSet/railsaathi-deploy-20261220/*"
+      ]
+    }
+  ]
+}

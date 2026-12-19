@@ -31,10 +31,19 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^$|^https://[A-Za-z0-9.-]+$'
+  ApplicationRoleArn:
+    Description: Administrator-provisioned application execution role with the RailSaathi permissions boundary.
+    Type: String
+    AllowedPattern: '^arn:aws:iam::687350478026:role/railsaathi-demo-ApplicationRole$'
+  MonitorRoleArn:
+    Description: Administrator-provisioned monitor execution role with the RailSaathi permissions boundary.
+    Type: String
+    AllowedPattern: '^arn:aws:iam::687350478026:role/railsaathi-demo-MonitorRole$'
+  SchedulerRoleArn:
+    Description: Administrator-provisioned Scheduler execution role with the RailSaathi permissions boundary.
+    Type: String
+    AllowedPattern: '^arn:aws:iam::687350478026:role/railsaathi-demo-SchedulerRole$'
 Conditions:
-  UseModel: !Not [!Equals [!Ref Model, '']]
-  HasRailParameter: !Not [!Equals [!Ref RailParameter, '']]
-  HasMonitorParameter: !Not [!Equals [!Ref MonitorParameter, '']]
   HostFrontend: !Not [!Equals [!Ref SignedProxyOrigin, '']]
 Globals:
   Function:
@@ -52,6 +61,7 @@ Resources:
   Journeys:
     Type: AWS::DynamoDB::Table
     Properties:
+      TableName: railsaathi-demo-journeys
       BillingMode: PAY_PER_REQUEST
       OnDemandThroughput:
         MaxReadRequestUnits: 10
@@ -67,9 +77,12 @@ Resources:
         Enabled: true
   Alerts:
     Type: AWS::SNS::Topic
+    Properties:
+      TopicName: railsaathi-demo-alerts
   Gateway:
     Type: AWS::Serverless::Api
     Properties:
+      Name: railsaathi-demo
       StageName: Prod
       EndpointConfiguration: REGIONAL
       Auth:
@@ -80,78 +93,11 @@ Resources:
           ThrottlingRateLimit: 3
           ThrottlingBurstLimit: 6
           DataTraceEnabled: false
-  ApplicationRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal: {Service: lambda.amazonaws.com}
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: ApplicationAccess
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt ApplicationLogs.Arn
-              - Effect: Allow
-                Action: [dynamodb:GetItem, dynamodb:PutItem]
-                Resource: !GetAtt Journeys.Arn
-              - !If
-                - HasRailParameter
-                - Effect: Allow
-                  Action: ssm:GetParameter
-                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RailParameter}'
-                - !Ref AWS::NoValue
-              - !If
-                - HasMonitorParameter
-                - Effect: Allow
-                  Action: ssm:GetParameter
-                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${MonitorParameter}'
-                - !Ref AWS::NoValue
-              - !If
-                - UseModel
-                - Effect: Allow
-                  Action: bedrock:InvokeModel
-                  Resource: !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${Model}'
-                - !Ref AWS::NoValue
   ApplicationLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/railsaathi/${AWS::StackName}/application'
       RetentionInDays: 7
-  MonitorRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal: {Service: lambda.amazonaws.com}
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: MonitorAccess
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: [logs:CreateLogStream, logs:PutLogEvents]
-                Resource: !GetAtt MonitorLogs.Arn
-              - Effect: Allow
-                Action: [dynamodb:Scan, dynamodb:PutItem]
-                Resource: !GetAtt Journeys.Arn
-              - !If
-                - HasRailParameter
-                - Effect: Allow
-                  Action: ssm:GetParameter
-                  Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RailParameter}'
-                - !Ref AWS::NoValue
-              - Effect: Allow
-                Action: sns:Publish
-                Resource: !Ref Alerts
   MonitorLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -160,9 +106,9 @@ Resources:
   Application:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: railsaathi-demo-Application
       Handler: backend.handlers.api.handler
-      Role: !GetAtt ApplicationRole.Arn
-      ReservedConcurrentExecutions: 3
+      Role: !Ref ApplicationRoleArn
       LoggingConfig:
         LogGroup: !Ref ApplicationLogs
       Environment:
@@ -185,10 +131,10 @@ Resources:
   Monitor:
     Type: AWS::Serverless::Function
     Properties:
+      FunctionName: railsaathi-demo-Monitor
       Handler: backend.services.monitor.monitor
-      Role: !GetAtt MonitorRole.Arn
+      Role: !Ref MonitorRoleArn
       Timeout: 55
-      ReservedConcurrentExecutions: 1
       LoggingConfig:
         LogGroup: !Ref MonitorLogs
       Environment:
@@ -198,6 +144,8 @@ Resources:
         Check:
           Type: ScheduleV2
           Properties:
+            Name: railsaathi-demo-monitor
+            RoleArn: !Ref SchedulerRoleArn
             ScheduleExpression: rate(5 minutes)
             State: !Ref MonitorState
             RetryPolicy:

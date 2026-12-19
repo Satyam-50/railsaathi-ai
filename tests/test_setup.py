@@ -161,13 +161,22 @@ class ConnectionTests(unittest.TestCase):
         self.assertEqual([c.args[1] for c in cmd.call_args_list], ["login", "sts", "freetier", "cloudtrail"])
         self.assertNotIn("arn:", log.getvalue())
 
-    def test_first_deployment_needs_four_free_reservations(self):
-        for available in (103, 104):
+    def test_deployment_template_uses_shared_lambda_concurrency(self):
+        for available in (1, 10):
             def read(env, label, *args, **kwargs):
                 return [150, available] if label == "Lambda" else None
             with patch.object(aws_connection, "read", side_effect=read), redirect_stdout(io.StringIO()) as log:
                 aws_connection.inventory({})
-            self.assertEqual("Hold first deployment" in log.getvalue(), available < 104)
+            self.assertEqual("no reserved executions" in log.getvalue(), True)
+            self.assertIn("not dedicated capacity", log.getvalue())
+
+    def test_template_reserved_concurrency_is_calculated(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as template:
+            template.write("Application:\n  ReservedConcurrentExecutions: 3\n"
+                           "Monitor:\n  ReservedConcurrentExecutions: 1\n")
+            path = template.name
+        self.assertEqual(aws_connection.template_reserved_concurrency(path), 4)
+        Path(path).unlink()
 
     def test_read_only_region_and_partial_access(self):
         def inspect(env, service, operation, *args, **kwargs):

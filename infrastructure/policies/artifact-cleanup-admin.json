@@ -1,0 +1,43 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListOnlyProjectArtifactPrefix",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::railsaathi-demo-artifacts-687350478026-ap-south-1",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "railsaathi-demo/artifacts",
+            "railsaathi-demo/artifacts/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DeleteOnlyProjectArtifactObjects",
+      "Effect": "Allow",
+      "Action": "s3:DeleteObject",
+      "Resource": "arn:aws:s3:::railsaathi-demo-artifacts-687350478026-ap-south-1/railsaathi-demo/artifacts/*"
+    },
+    {
+      "Sid": "ListIncompleteMultipartUploadsInDedicatedBucket",
+      "Effect": "Allow",
+      "Action": "s3:ListBucketMultipartUploads",
+      "Resource": "arn:aws:s3:::railsaathi-demo-artifacts-687350478026-ap-south-1"
+    },
+    {
+      "Sid": "AbortOnlyProjectMultipartUploads",
+      "Effect": "Allow",
+      "Action": "s3:AbortMultipartUpload",
+      "Resource": "arn:aws:s3:::railsaathi-demo-artifacts-687350478026-ap-south-1/railsaathi-demo/artifacts/*"
+    },
+    {
+      "Sid": "DeleteDedicatedBucketAfterItIsEmpty",
+      "Effect": "Allow",
+      "Action": "s3:DeleteBucket",
+      "Resource": "arn:aws:s3:::railsaathi-demo-artifacts-687350478026-ap-south-1"
+    }
+  ]
+}

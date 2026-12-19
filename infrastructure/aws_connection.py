@@ -86,6 +86,14 @@ def amount(value):
     return type(value) in (float, int) and 0 <= value <= 1e18 and math.isfinite(value)
 
 
+def template_reserved_concurrency(template=None):
+    """Return dedicated Lambda concurrency requested by the deployment template."""
+    path = Path(template) if template is not None else Path(__file__).resolve().parent / "template.yaml"
+    text = path.read_text(encoding="utf-8-sig")
+    values = re.findall(r"(?m)^\s*ReservedConcurrentExecutions:\s*(\d+)\s*$", text)
+    return sum(int(value) for value in values)
+
+
 def account_plan(env):
     result = read(env, "Free Tier", "freetier", "get-account-plan-state",
                   "{plan:accountPlanType,state:accountPlanStatus,credit:accountPlanRemainingCredits}",
@@ -148,11 +156,28 @@ def inventory(env):
     account_plan(env)
     limits = read(env, "Lambda", "lambda", "get-account-settings",
                   "AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]")
+    try:
+        required = template_reserved_concurrency()
+    except (OSError, UnicodeDecodeError):
+        print("Deployment template concurrency unverified.")
+        required = None
     if isinstance(limits, list) and len(limits) == 2 and all(type(n) is int and n >= 0 for n in limits):
         total, free = limits
         print("Lambda regional concurrency limit", total, "unreserved", free)
-        if free < 104:
-            print("Hold first deployment. The two functions reserve 3 + 1 and must leave 100 unreserved.")
+        if free < 1:
+            print("Hold first deployment. No shared Lambda concurrency available.")
+        else:
+            print("Shared Lambda concurrency available:", free,
+                  "(account-shared pool, not dedicated capacity)")
+            if required is not None:
+                print("Deployment template dedicated Lambda concurrency:", required)
+                if required:
+                    if free < required:
+                        print("Hold first deployment. Shared concurrency is below the template requirement.")
+                    else:
+                        print("Template reserved concurrency is within the available shared pool.")
+                else:
+                    print("Template uses shared Lambda concurrency; no reserved executions.")
     elif limits is not None:
         print("Lambda unreserved concurrency unverified.")
     for label, service, action, query, options in [

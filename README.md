@@ -103,7 +103,7 @@ Use `python -m infrastructure.aws_connection` to check an existing browser profi
 
 The [architecture notes](docs/architecture.md) distinguish the running local paths from the proposed hosted system.
 
-**AWS demonstration** · [Open the current checks and choose the sam job](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml). The workflow builds the application and invokes the Lambda in local Docker containers. It never deploys. The optional hosted design requires a separate authenticated SigV4 relay for the browser. An owner must authorize infrastructure, paid calls and any grants separately.
+**AWS deployment** · The Mumbai backend stack `railsaathi-demo` is deployed and returns signed health and simulation results. Endpoint: `https://v9l3sueav1.execute-api.ap-south-1.amazonaws.com/Prod/api`. The API stays AWS_IAM protected, monitoring is disabled and no railway key or Bedrock model is configured. Public frontend hosting is not deployed: the static export cannot sign AWS requests, and a public site needs an owner-approved server-side relay with authentication and ownership checks. See the [deployment record](docs/aws-deployment.md#aws-mumbai-backend-deployment--20-december-2026). The [CI workflow](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) still runs local SAM checks without deploying.
 
 | Setting | Purpose |
 |---|---|
@@ -138,6 +138,8 @@ python -m tests.weather_smoke
 
 **19 December 2026** · 58 backend tests passed. [Windows CI](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50512477443) passed all 29 setup and desktop checks. The managed local session skipped one vault check. Both Chromium suites, ten axe-core states, lint, type checking, production export, both npm audits and the Open-Meteo cache check passed. See [reproduction steps, historical railway evidence and limits](docs/testing.md). The [Actions workflow](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) runs a separate Windows job and the Docker SAM invocation sequence.
 
+**20 December 2026** · 58 backend tests, 23 setup tests, frontend lint, strict type checking and the static export passed locally. The deployed backend passed signed `GET /api/health` (`200`, `railConfigured: false`) and signed `POST /api/simulate` (`200`, `High risk`, margin `-15`). Unsigned access returned `403`. Public frontend hosting and the live railway provider remain unconfigured; see the [deployment record](docs/aws-deployment.md#aws-mumbai-backend-deployment--20-december-2026).
+
 With AWS SAM CLI, Python 3.12 and a running Docker engine, run the following from the root without deploying.
 
 ```sh
@@ -153,5 +155,5 @@ For a direct staged handler check without Docker, run `python infrastructure/smo
 
 - Live RailRadar tracking works only with an authorized key or gateway. It is not an official Indian Railways feed. The offline timetable cannot establish current operation, and no booking, platform accessibility guarantee, seat inventory or ticket validity check is included. Confirm travel decisions with the railway.
 - Current conditions are model data near the selected station from [Open-Meteo](https://open-meteo.com/). They do not forecast the passenger's chosen journey date.
-- Hosted AWS, real email delivery and Bedrock calls are unverified. The monitoring design targets a small private demo. See the [security review](docs/security.md) before any public deployment.
+- The AWS Mumbai backend is deployed and IAM-protected. Public frontend hosting, real email delivery, live railway data on the hosted backend and Bedrock calls are not enabled. The monitoring design targets a small private demo. See the [security review](docs/security.md) before any public deployment.
 - OpenAI ChatGPT, Codex and Freebuff assisted with implementation, translation, visuals, tests and documentation. See [AI usage disclosure](docs/ai-usage.md) and [license](LICENSE).

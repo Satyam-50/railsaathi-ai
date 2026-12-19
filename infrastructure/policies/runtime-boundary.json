@@ -1,0 +1,39 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WriteOnlyProjectLogStreams",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:ap-south-1:687350478026:log-group:/railsaathi/railsaathi-demo/application:log-stream:*",
+        "arn:aws:logs:ap-south-1:687350478026:log-group:/railsaathi/railsaathi-demo/monitor:log-stream:*"
+      ]
+    },
+    {
+      "Sid": "UseOnlyProjectTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Scan"
+      ],
+      "Resource": "arn:aws:dynamodb:ap-south-1:687350478026:table/railsaathi-demo-journeys"
+    },
+    {
+      "Sid": "PublishOnlyToProjectTopic",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:ap-south-1:687350478026:railsaathi-demo-alerts"
+    },
+    {
+      "Sid": "SchedulerMayInvokeOnlyMonitor",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:ap-south-1:687350478026:function:railsaathi-demo-Monitor"
+    }
+  ]
+}
