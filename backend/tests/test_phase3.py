@@ -3,6 +3,7 @@ import json
 import os
 import time
 import unittest
+from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
@@ -72,6 +73,37 @@ class Railway(unittest.TestCase):
         self.runs["12301"]["isLive"] = True
         self.board["trains"][0]["live"]["expectedArrivalTime"] = self.trip["arrival"] + ":00.500+05:30"
         self.assertEqual(self.adapter.observe(self.trip)["delay"], 1)
+
+    def test_early_observations_round_conservatively(self):
+        self.board["trains"][0]["live"]["expectedArrivalTime"] = "2026-12-17T16:56:10+05:30"
+        self.board["trains"][1]["live"]["expectedDepartureTime"] = "2026-12-17T19:43:50+05:30"
+        with patch.object(feeds, "provider", return_value=self.adapter), \
+                patch.object(feeds.time, "time", return_value=self.adapter.observe(self.trip)["stamp"]/1000 + 90):
+            reply = json.loads(call("/risk/calculate", self.trip)["body"])
+            self.assertEqual((reply["latest"]["delay"], reply["latest"]["onward"]), (-3, -2))
+            self.assertEqual(reply["margin"], 136)
+        self.assertEqual(call("/simulate", dict(BASE, delay=-1))["statusCode"], 400)
+
+    def test_missing_leg_has_actionable_error_and_no_margin(self):
+        with patch.object(feeds, "provider", return_value=self.adapter):
+            for i, reason in enumerate(("inbound", "onward")):
+                live = self.board["trains"][i]["live"]
+                live["type"] = "not-started"
+                response = call("/risk/calculate", self.trip)
+                body = json.loads(response["body"])
+                self.assertEqual((response["statusCode"], body["reason"]), (503, reason))
+                self.assertNotIn("margin", body)
+                live["type"] = "upcoming"
+
+    def test_accept_predicted_departure_and_reject_departed_status(self):
+        via = next(s for s in self.runs["12302"]["route"] if s["stationCode"] == "HWH")
+        stamp = datetime.fromisoformat(self.trip["departure"] + ":00+05:30")
+        via.update(status="upcoming", actualDeparture=(stamp + timedelta(minutes=12)).isoformat(),
+                   provenance="predicted")
+        self.assertEqual(self.adapter.observe(self.trip)["onward"], 12)
+        via["status"] = "departed"
+        with self.assertRaises(InvalidRun):
+            self.adapter.observe(self.trip)
 
     def test_reject_ambiguous_cancelled_and_schedule_only(self):
         self.runs["12301"]["exceptions"] = ["CANCELLED"]

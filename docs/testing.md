@@ -1,10 +1,19 @@
-# Verification record · 18 December 2026
+# Verification record · 19 December 2026
 
 ## Current-run checks
 
 The single-run suite checks identifiers, start date, freshness at cache read time, service exceptions, missing delays, masked key handling and HTTP 401 diagnostics. The isolated browser test uses synthetic numbers and a short fake report to exercise **Track** and the separate connection workflow. See the commit's [Actions jobs](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) for results.
 
-An authenticated check must be run separately on a trusted machine. Start the live launcher, check the lookup confirmation, enter a number for an active train and select **Track**. Confirm the source date and timestamp against RailRadar, then verify notices with NTES. For a connection use two active trains, confirm both stops and dates, and compare the margin with manual arithmetic. Pause monitoring after the check. Record only service numbers, times and observations. Never paste the terminal, key, dashboard or headers into a public issue.
+An authenticated check must be run on a trusted machine. Start the live launcher, check the lookup confirmation, enter a number for an active train and select **Track**. Confirm the source date and timestamp against RailRadar, then verify notices with NTES. For a connection use two active trains, confirm both stops and dates, and compare the margin with manual arithmetic. Pause monitoring after the check. Record only service numbers, times and observations. Never paste the terminal, key, dashboard or headers into a public issue.
+
+## Genuine live provider verification · 19 December 2026
+
+- The owner key was verified and stored in Windows Credential Manager for this Windows user only. It is not in the repository, environment files or frontend export. Planner endpoints report live mode on. Train and station searches returned real results.
+- At 15:38 IST, local HTTP `POST /api/risk/calculate` returned HTTP 200 for Nagpur (NGP) to Chennai Central (MAS) on 19 December 2026 with 12616 Grand Trunk Express and 12622 Tamil Nadu Express changing at Vijayawada (BZA). Both runs had live origin date 2026-12-18 and fresh predicted estimates. The result was **Comfortable**, with arrival delay -4 minutes (4 minutes early), departure delay +60 minutes and margin +139 minutes for a 25-minute walk and 5-minute buffer. A second read at 15:39 IST returned onward delay +52 and margin +131, which shows genuine updates.
+- The same calculation returned five real later trains from Vijayawada to Chennai Central: 12968 at 01:10, 12711 at 06:10, 22612 at 07:10, 12841 at 10:20 and 12270 at 14:30. The stored journey alternatives endpoint returned the same five options.
+- The monitoring worker processed the stored live journey twice with genuine data. It recorded one Comfortable history entry with margin 139 and sent no duplicate SNS message. The SNS publish path remains tested with a local fake because no topic exists.
+- A real adapter defect was found and fixed: RailRadar returns a predicted `actualDeparture` for future halts, and the old check treated that as a departure. The adapter now rejects only a `departed` status. All 56 backend tests pass, including a new regression test.
+- Quota headers after these checks showed the free sandbox limit of 500 requests per month and 30 per minute. No HTTP 401 or 429 occurred. The key was shared in chat earlier and still needs rotation through the masked launcher.
 
 ## Phase 4 evidence
 
@@ -61,6 +70,6 @@ The backend suite covers cache timeouts, malformed and out-of-order updates, yea
 
 ## Limits
 
-No live railway entitlement, AWS identity, hosted resources, actual SMS/email delivery, physical phone, screen reader or Lighthouse score has been verified. On this PC, isolated SAM CLI 1.175.0 passed both lint and build. The global installer requires a normal Windows session for AWS CLI v2. Docker invocation was exercised on the GitHub runner. CI uses local SAM containers without cloud credentials. IAM enforcement and service quotas require separate authorized testing.
+Live RailRadar lookups, a two-train connection, local HTTP response, monitoring worker and later alternatives were verified on 19 December 2026. No AWS identity, hosted resources, actual SMS/email delivery, Bedrock call, physical phone, screen reader or Lighthouse score has been verified yet. AWS CLI 2.44.3 is installed for the current user. Isolated SAM CLI 1.175.0 passed lint and build locally. Docker invocation was exercised on the GitHub runner. CI uses local SAM containers without cloud credentials. IAM enforcement and service quotas require separate authorized testing after a non-root AWS sign-in.
 
 The first desktop folder has an empty Git index protected by the managed environment. The optional `.\Connect-Local.ps1` checks for an empty main branch and expected origin, fetches main and sets the baseline without checking out or replacing local files. Run it once in regular PowerShell only for that original folder. A normal clone is already linked.

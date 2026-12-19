@@ -27,6 +27,7 @@ import { Lab } from "../components/Lab";
 
 import { locale } from "../services/locale";
 import { Weather } from "../components/Weather";
+import { TrainStatus } from "../components/TrainStatus";
 
 type Snapshot = {
   p: Trip;
@@ -196,7 +197,21 @@ export default function Home() {
       warn("Cannot save. Allow local storage.");
     }
   }
-  const failure =
+  const liveErrors = new Map([
+    ["inbound", t("No verified arrival for " + p.first + ". Check again when it is running and within eight hours of the interchange.",
+      p.first + " के आने की पुष्टि नहीं हुई। ट्रेन चलने के बाद, स्टेशन पहुँचने से आठ घंटे के अंदर फिर जाँचें।")],
+    ["onward", t("No verified departure for " + p.second + ". Check the second train before relying on the connection.",
+      p.second + " के प्रस्थान की पुष्टि नहीं हुई। दूसरी ट्रेन की स्थिति जाँचें।")],
+    ["changed", t("A service changed or already departed. Confirm with the railway before changing trains.",
+      "ट्रेन जा चुकी है या सेवा में बदलाव हुआ है। रेलवे से पुष्टि करें।")],
+    ["mismatch", t("The station and train reports could not be matched. Confirm the run date and stop on NTES.",
+      "स्टेशन और ट्रेन की जानकारी मेल नहीं खाती। NTES पर तारीख और स्टेशन जाँचें।")],
+    ["access", t("RailRadar denied access. Check the key and plan in the setup window.",
+      "RailRadar की अनुमति नहीं मिली। अपनी कुंजी और योजना जाँचें।")],
+    ["quota", t("RailRadar request limit reached. Use the timetable or enter delays manually.",
+      "RailRadar की सीमा पूरी हुई। समय सारणी देखें या देरी खुद भरें।")],
+  ]);
+  const failure = liveErrors.get(error) ?? (
     error === "503"
       ? t(
           "Railway feed unavailable. Enter delays manually.",
@@ -215,7 +230,7 @@ export default function Home() {
           : t(
               "Service unavailable. Check your connection.",
               "सेवा उपलब्ध नहीं है। इंटरनेट कनेक्शन जाँचें।",
-            );
+            ));
   const safe = r?.risk === "Comfortable",
     unknown = r?.risk === "Uncertain";
   const action = scheduled
@@ -429,6 +444,12 @@ export default function Home() {
                 <button onClick={() => refresh((n) => n + 1)}>
                   {t("Retry", "फिर प्रयास करें")}
                 </button>
+                {p.mode === "Live" && p.catalog && <>
+                  <button onClick={() => change({...p, mode:"Timetable", age:null, delay:0, onward:0})}>
+                    {t("View timetable", "समय सारणी देखें")}
+                  </button>
+                  {p.catalog === "railradar" && <TrainStatus first={p.first} second={p.second} hi={hi}/>}
+                </>}
               </section>
             ) : !r ? (
               <section className="loading" role="status">

@@ -8,7 +8,7 @@ from datetime import datetime
 from http.client import HTTPException
 from urllib.error import HTTPError
 from backend.providers.config import secret
-from backend.providers.railway import Gateway, InvalidRun, RailRadar
+from backend.providers.railway import Gateway, InvalidRun, LiveGap, MissingObservation, RailRadar
 from threading import Lock
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -82,6 +82,13 @@ rail_slots = [Lock() for _ in range(16)]
 
 class RailAccessError(ConnectionError):
     """Fixed local diagnostics only. Never include upstream payloads or request headers."""
+    def __init__(self, status):
+        self.status = status
+        super().__init__({
+            401: "RailRadar rejected the key. Use the current key from your dashboard.",
+            403: "RailRadar denied access. Check whether this endpoint is enabled.",
+            429: "RailRadar request limit reached. Wait for the quota to reset.",
+        }.get(status, "RailRadar access unavailable."))
 
 
 _session_key = None
@@ -117,13 +124,8 @@ def provider():
             except (OSError, HTTPException) as exc:
                 if mode == "railradar" and isinstance(exc, HTTPError):
                     quota.update(exc.headers or {}, exc.code == 429)
-                    reasons = {
-                        401: "RailRadar rejected the key. Use the current key from your dashboard.",
-                        403: "RailRadar denied access. Check whether this endpoint is enabled.",
-                        429: "RailRadar request limit reached. Wait for the quota to reset.",
-                    }
-                    if exc.code in reasons:
-                        raise RailAccessError(reasons[exc.code]) from None
+                    if exc.code in (401, 403, 429):
+                        raise RailAccessError(exc.code) from None
                 if attempt or isinstance(exc, HTTPError) and exc.code not in (502, 503, 504):
                     raise
                 time.sleep(0.1)
@@ -169,7 +171,8 @@ def latest(j, stored=None, details=None):
                 if (len(stamps) != 2 or type(stamp) is not int or
                         any(type(v) is not int or not 0 < v <= int(time.time()*1000) for v in stamps)
                         or min(stamps) != stamp or
-                        any(type(data[k]) is not int or not 0 <= data[k] <= 2880 for k in ("delay", "onward"))):
+                        any(type(data[k]) is not int or not (-1440 if service.name == "RailRadar" else 0)
+                            <= data[k] <= 2880 for k in ("delay", "onward"))):
                     raise ValueError
                 reused = False
                 if old:
@@ -190,8 +193,15 @@ def latest(j, stored=None, details=None):
                 remember(key, old)
             except InvalidRun:
                 cache.pop(key, None)
-                raise ConnectionError from None
-            except FAILURES:
+                raise LiveGap("changed") from None
+            except FAILURES as exc:
+                if not old:
+                    if isinstance(exc, MissingObservation):
+                        raise LiveGap("inbound" if exc.args == ("inbound",) else "onward") from None
+                    if isinstance(exc, RailAccessError):
+                        raise LiveGap("quota" if exc.status == 429 else "access") from None
+                    if isinstance(exc, (ValueError, KeyError, TypeError, AttributeError)):
+                        raise LiveGap("mismatch") from None
                 problem = problem or "missing"
                 if old:
                     old["problem"] = problem

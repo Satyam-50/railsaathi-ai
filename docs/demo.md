@@ -2,9 +2,9 @@
 
 Open the production build at the printed localhost address. Use a 16:9 window with notifications hidden. Prepare the matching green GitHub Actions SAM job in a second tab, already expanded. Keep account information, terminal paths and credentials off screen. Use a readable zoom and leave 20 seconds for pauses.
 
-## Optional authenticated shot
+## Genuine live shot · verified on 19 December 2026
 
-Use this only after checking the provider on recording day. Replace ten seconds of the schedule explanation with the current-run view. Select **Track** on one of the two train numbers. Show the returned origin date and timestamp. Say “This report covers one service. The connection requires a separate update for both trains.” If there is no valid observation, keep the published schedule sequence below. Never record the API dashboard or key prompt.
+The whole script stays under three minutes; this shot replaces part of the schedule explanation, so the total does not grow. Use it only when two active trains have a valid live observation on recording day. Start the live launcher and check that the screen does not show the key prompt. In the planner choose a source and destination that share a junction with two running trains; on 19 December 2026 the verified example was Nagpur (NGP) to Chennai Central (MAS) on 19 December 2026 with 12616 and 12622, change at Vijayawada (BZA). Choose **Find connections**, **Check transfer**, then **Check live status**. Show the two provider estimates, the margin and the later trains. Say “These are real RailRadar estimates for both trains. The arrival was four minutes early and the next train was sixty minutes late, so my margin is comfortable. The later trains are candidates only. I still check tickets and operation with the railway.” Never record the key prompt, dashboard, terminal headers or a private journey ID. If no valid pair is live, keep the offline sequence below and say the adapter was verified separately on 19 December 2026.
 
 ## Shot list and narration
 

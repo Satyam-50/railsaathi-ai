@@ -24,6 +24,11 @@ python -u start_local.py
 if errorlevel 1 goto failure
 exit /b 0
 :live
+where pythonw >nul 2>&1
+if not errorlevel 1 (
+  start "" pythonw -E -s start_local.py --live
+  exit /b 0
+)
 python -u start_local.py --live
 if errorlevel 1 goto failure
 exit /b 0

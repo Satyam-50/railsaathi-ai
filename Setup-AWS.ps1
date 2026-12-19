@@ -8,10 +8,12 @@ function Test-RailTool([string]$Name) {
 }
 
 function Update-RailSessionPath {
+    $userAws = Join-Path $env:LOCALAPPDATA 'Programs\Amazon\AWSCLIV2'
     $env:Path = @(
         $env:Path
         [Environment]::GetEnvironmentVariable('Path', 'User')
         [Environment]::GetEnvironmentVariable('Path', 'Machine')
+        $userAws
     ) -join ';'
 }
 
@@ -25,10 +27,14 @@ function Install-RailAwsMsi([string]$Name, [string]$Uri) {
         if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch $publisher) {
             throw "Could not verify the Amazon signature on $Name. Stopping without executing this installer."
         }
-        $process = Start-Process -FilePath 'msiexec.exe' -WindowStyle Hidden -Wait -PassThru -ArgumentList @(
-            '/i', ('"' + $file + '"'), '/qn', '/norestart'
-        )
-        if ($process.ExitCode -eq 1601) { throw 'Windows Installer is unavailable here. Reopen the project in a regular Windows PowerShell terminal and run .\Setup-AWS.ps1 -Install.' }
+        $arguments = @('/i', ('"' + $file + '"'), '/qn', '/norestart')
+        $process = Start-Process -FilePath 'msiexec.exe' -WindowStyle Hidden -Wait -PassThru -ArgumentList $arguments
+        if ($process.ExitCode -eq 1601) {
+            # The Windows Installer service can be stopped on a managed desktop.
+            try { Start-Service -Name msiserver -ErrorAction Stop } catch { }
+            $process = Start-Process -FilePath 'msiexec.exe' -WindowStyle Hidden -Wait -PassThru -ArgumentList $arguments
+        }
+        if ($process.ExitCode -eq 1601) { throw 'Windows Installer is unavailable here. Start the Windows Installer service (msiserver), reopen a regular Windows PowerShell terminal and run .\Setup-AWS.ps1 -Install.' }
         if ($process.ExitCode -eq 3010) { throw "$Name needs a restart. Restart Windows when ready and rerun setup." }
         if ($process.ExitCode -ne 0) {
             throw "$Name installer returned $($process.ExitCode). See docs/aws-deployment.md for manual installation."
@@ -41,6 +47,10 @@ function Install-RailAwsMsi([string]$Name, [string]$Uri) {
 
 # Reuse the local Python environment for uv and SAM in this shell only.
 # Keep system tools first and never add these directories to the permanent PATH.
+$userAws = Join-Path $env:LOCALAPPDATA 'Programs\Amazon\AWSCLIV2'
+if (Test-Path -LiteralPath (Join-Path $userAws 'aws.exe') -PathType Leaf) {
+    $env:Path = $env:Path + ';' + $userAws
+}
 $localScripts = Join-Path $PSScriptRoot '.aws-toolkit\Scripts'
 if (Test-Path -LiteralPath $localScripts -PathType Container) {
     $env:Path = $env:Path + ';' + $localScripts

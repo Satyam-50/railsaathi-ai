@@ -11,6 +11,17 @@ class InvalidRun(ValueError):
     """An explicit exception invalidates even the last known verdict."""
 
 
+class MissingObservation(ValueError):
+    """The specific run has no usable live estimate on the station board."""
+
+
+class LiveGap(ConnectionError):
+    """A safe diagnostic code for the browser, independent of upstream text."""
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
 def timestamp(value):
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None:
@@ -130,10 +141,14 @@ class RailRadar:
         scheduled = instant(j[kind])
         matches = [row for row in rows if row["train"]["number"].upper() == number
                    and row["stop"].get(kind) == scheduled.strftime("%H:%M")]
+        if not matches:
+            raise MissingObservation
         required(len(matches) == 1)
         stop, live = matches[0]["stop"], matches[0]["live"]
         if live["type"] in ("cancelled", "departed"):
             raise InvalidRun
+        if live["type"] in ("not-started", "scheduled"):
+            raise MissingObservation
         required(live["type"] in ("upcoming", "at-station") and stop["isHalt"] is True)
         origin = live["startDate"]
         required(datetime.strptime(origin, "%Y-%m-%d").date() + timedelta(days=stop["day"] - 1)
@@ -143,7 +158,8 @@ class RailRadar:
         required(run["trainNumber"].upper() == number and run["startDate"] == origin)
         if run["exceptions"] != [] or run["status"] == "cancelled":
             raise InvalidRun
-        required(run["status"] == "running" and run["isLive"] is True)
+        if run["status"] != "running" or run["isLive"] is not True:
+            raise MissingObservation
         route = [s for s in run["route"] if s["isHalt"] is True]
         codes = [s["stationCode"] for s in route]
         a, b = (j["source"], j["via"]) if first else (j["via"], j["dest"])
@@ -151,11 +167,15 @@ class RailRadar:
         halt = route[codes.index(j["via"])]
         required(halt["sequence"] == stop["sequence"])
         required(timestamp(halt["scheduled" + kind.title()]) == scheduled)
-        if not first and (halt.get("actualDeparture") or halt.get("status") == "departed"):
+        # A predicted actualDeparture can describe a future halt. Only a departed status is final.
+        if not first and halt.get("status") == "departed":
             raise InvalidRun
-        estimate = timestamp(halt.get("actual" + kind.title()) or live["expected" + kind.title() + "Time"])
+        reported = halt.get("actual" + kind.title()) or live.get("expected" + kind.title() + "Time")
+        if not reported or not run.get("lastUpdatedAt"):
+            raise MissingObservation
+        estimate = timestamp(reported)
         seconds = (estimate - scheduled).total_seconds()
-        required(0 <= seconds <= 2880 * 60)
+        required(-1440 * 60 <= seconds <= 2880 * 60)
         # Round against making an optimistic transfer promise.
         minutes = math.ceil(seconds / 60) if first else int(seconds // 60)
         return minutes, int(timestamp(run["lastUpdatedAt"]).timestamp() * 1000)
@@ -165,8 +185,14 @@ class RailRadar:
             required(re.fullmatch(r"[a-zA-Z0-9 _/-]{1,20}", number))
         board = self.get("/stations/" + j["via"] + "/live", hours=8)
         required(board["station"]["code"] == j["via"])
-        delay, one = self.leg(j, board["trains"], True)
-        onward, two = self.leg(j, board["trains"], False)
+        try:
+            delay, one = self.leg(j, board["trains"], True)
+        except MissingObservation:
+            raise MissingObservation("inbound") from None
+        try:
+            onward, two = self.leg(j, board["trains"], False)
+        except MissingObservation:
+            raise MissingObservation("onward") from None
         return dict(delay=delay, onward=onward, stamp=min(one, two), stamps=[one, two])
 
     def timetable(self, j):

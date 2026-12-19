@@ -1,6 +1,6 @@
 # RailSaathi on AWS Mumbai
 
-**Decision on 18 December 2026 — keep the demo local.** No stack, IAM grant, hosting, model invocation or plan change is approved. The project owner reports a Free Plan with $100 in credits. The current balance, expiry, service eligibility and account identity have not been checked. This document sets out a proposed deployment for later review.
+**Decision on 19 December 2026 — keep the demo local until approval.** No stack, IAM grant, hosting, model invocation or plan change is approved. The project owner reports a Free Plan with $100 in credits. The current balance, expiry, service eligibility and account identity have not been checked. This document sets out the proposed deployment and the exact approval request below.
 
 ## Local Windows setup
 
@@ -20,7 +20,7 @@ The installation path uses the [AWS CLI v2 current-user MSI](https://docs.aws.am
 
 The managed desktop could not launch WinGet. Both official MSI downloads passed the Amazon signature gate, then Windows Installer returned 1601. Do not weaken Windows Installer policies. Retry from a normal, interactive PowerShell session in the project folder. If error 1601 persists, use the system administrator's supported installation process.
 
-The local .aws-toolkit virtual environment is ignored by Git. The official PyPI distributions supplied uv and uvx 0.14.0 and AWS SAM CLI 1.175.0. Local SAM lint and build passed. Docker runs in CI. AWS CLI v2 still requires a working Windows Installer. In this folder only, prepend its trusted Scripts directory for the current session before running preflight. Use a globally available installation of uvx for a Codex client launched separately from that shell.
+The local .aws-toolkit virtual environment is ignored by Git. The official PyPI distributions supplied uv and uvx 0.14.0 and AWS SAM CLI 1.175.0. Local SAM lint and build passed. Docker runs in CI. After the Windows Installer service was started, the per-user AWS CLI v2 installed normally (see the connectivity check below). In this folder only, prepend its trusted Scripts directory for the current session before running preflight. Use a globally available installation of uvx for a Codex client launched separately from that shell.
 
 ```powershell
 if (Test-Path .\.aws-toolkit\Scripts\uvx.exe) {
@@ -31,6 +31,24 @@ if (Test-Path .\.aws-toolkit\Scripts\uvx.exe) {
 ```
 
 If this folder moves, use the standard installers. Virtual environments are machine-specific. If a new session is needed, reopen PowerShell, restore the optional path line, then run `.\Setup-AWS.ps1 -Configure` only when the existing limited identity is ready. Answer the AWS experience question locally. Stop at any request to grant permissions or change the plan.
+
+### Connectivity check · 18 December 2026
+
+- **AWS CLI fixed.** The Windows Installer service (`msiserver`) was stopped, so `msiexec` returned error 1601 even though the signed installers were valid. Starting that service allowed the official per-user `AWSCLIV2-User.msi` to install after its Amazon signature check passed. AWS CLI **2.44.3** is now at `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2\aws.exe`. `Setup-AWS.ps1` now finds that per-user path and retries an installer once after trying to start `msiserver`. This needed no administrator change to Windows Installer policy.
+- **Profile prepared, but sign-in returned root.** The `railsaathi` profile is set to `ap-south-1` and JSON output with no stored keys. The browser sign-in completed, and the CLI reported that the profile received **root** credentials. The project rules require a non-root identity, so one read-only STS caller-identity query classified the session as root, then `aws logout --profile railsaathi` removed the cached login and the `login_session` line was cleared. No account data from that session was used. Account-level STS, Bedrock listing, quotas and Free Plan eligibility remain **unchecked** until an existing non-root identity signs in.
+- **MCP and toolkit prepared.** The `aws-mcp` server was merged into `%USERPROFILE%\.codex\config.toml` without changing the existing `node_repl` entry. It uses the project-local `uvx.exe`, the `railsaathi` proxy profile and the read-only proxy flag. Only these tools are allowed: `aws___search_documentation`, `aws___read_documentation`, `aws___retrieve_skill`, `aws___list_regions`, `aws___get_regional_availability`. The MCP proxy completed an unsigned `initialize` and `tools/list` handshake to `us-east-1`, and the toolkit catalog was reachable unsigned. Skills installed for Codex only: `amazon-bedrock`, `amazon-dynamodb`, `amazon-eventbridge-event-bus`, `aws-billing-and-cost-management`, `aws-cloudformation`, `aws-security`, `aws-serverless`, `connecting-lambda-to-api-gateway`, `connecting-lambda-to-dynamodb`.
+- **Status on 19 December 2026.** AWS CLI 2.44.3 runs from the per-user install. The `railsaathi` profile still has no stored keys. The browser sign-in flow was started again and was waiting for a non-root owner session at the time of this check; STS and account verification did not run. MCP remains configured read-only with the five-tool allowlist. The owner still needs to finish browser sign-in with a non-root identity and then run the read-only checks below.
+- **Free Plan and Bedrock facts from public documentation.** The [new AWS experience service list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html) includes API Gateway, Bedrock, CloudWatch Logs, DynamoDB, EventBridge, IAM, Lambda, SNS, Systems Manager and Amplify for the Free Tier, and excludes multi-Region and cross-Region features. The [Nova Lite model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html) shows in-Region inference in `us-east-1` but only APAC cross-Region inference profiles for Mumbai, so Nova Lite would route outside `ap-south-1`. The template currently grants `bedrock:InvokeModel` only for an in-Region foundation-model ARN when `Model` is set. Leave `Model` blank (rules-only advice) until a non-root session confirms an in-Region on-demand model with `aws bedrock list-foundation-models --region ap-south-1 --profile railsaathi`. The account's credit balance, expiry and service eligibility were not queried and are not confirmed.
+- **Read-only checks for the next session.** Never paste the output into chat or commit it.
+
+```powershell
+aws sts get-caller-identity --profile railsaathi --region ap-south-1 --query "length(Arn)" --output text
+aws bedrock list-foundation-models --profile railsaathi --region ap-south-1 --query "length(modelSummaries)" --output text
+aws bedrock list-inference-profiles --profile railsaathi --region ap-south-1 --query "length(inferenceProfileSummaries)" --output text
+aws agent-toolkit list-available-skills --region us-east-1 --profile railsaathi --query "length(skills)" --output text
+```
+
+  The identity command must return an ARN that does not end in `:root`. Sign out of any root session before continuing. `python -m unittest tests.test_setup` reruns the offline toolkit checks, and `sam validate --lint`, `sam build` and the staged smoke test cover the template.
 
 ## Sign-in and Codex
 
@@ -68,6 +86,46 @@ The [template](../infrastructure/template.yaml) describes proposed resources. Th
 | Amplify | No hosting unless SignedProxyOrigin is provided. Optional static app, manual demo branch, automatic builds off. | Requires a separately supplied authenticated server-side relay with scoped execute-api:Invoke and SigV4 signing. A plain Amplify rewrite cannot sign a request. |
 
 The relay is outside this project. Keep the browser on same-origin /api. Never put IAM credentials, owner tokens or railway keys in the static export. The relay must authenticate users, enforce ownership and restrict routes, including blocking browser access to the owner subscription operation. Review cookies, CSRF, rate limits and POST forwarding before enabling it.
+
+## Deployment plan for approval · 19 December 2026
+
+This is the exact plan to approve. Nothing in this section has run yet.
+
+### Preconditions (read-only, before any change)
+
+1. Complete the browser sign-in with an existing non-root identity using `aws login --profile railsaathi --region ap-south-1`, then verify the caller ARN does not end in `:root`. Sign out of any root session.
+2. Run the read-only checks in the connectivity section: STS, Bedrock model list, inference profiles and toolkit skill count. Also check service quotas (Lambda concurrent executions, API Gateway throttles), Free Plan service eligibility and the $100 credit balance and expiry in the AWS console. Record results without account identifiers in chat or commits.
+3. Confirm the identity has permission to create CloudFormation stacks, IAM roles and policies, Lambda functions, an API Gateway REST API, a DynamoDB table, an SNS topic, EventBridge Scheduler schedules, CloudWatch log groups and an S3 artifact bucket. Do not grant new permissions; stop if approval is needed.
+
+### Stack to deploy
+
+Region `ap-south-1`, stack name `railsaathi-demo`, template `infrastructure/template.yaml` after `python infrastructure/stage.py` and `sam build`.
+
+| Resource | Proposed setting | Monthly cost estimate |
+|---|---|---|
+| API Gateway REST API `Gateway` | Regional, AWS_IAM on GET and POST, throttle 3/s, burst 6, tracing off | $0.035 for 10,000 requests |
+| Application Lambda `Application` | Python 3.12, 256 MB, 20 s timeout, 3 reserved executions | $0.010 for 10,000 short calls |
+| Monitor Lambda `Monitor` | Python 3.12, 256 MB, 55 s timeout, 1 reserved execution; schedule DISABLED | $0 with the schedule disabled |
+| DynamoDB `Journeys` | On-demand, max 10 read and 5 write units/s, TTL on `expires` | $0.002 for 10,000 reads and 1,000 writes |
+| SNS topic `Alerts` | No email subscription until approved separately | $0 (no email delivery) |
+| CloudWatch log groups | Two groups with seven-day retention | $0.05 for 0.1 GB |
+| Amplify hosting `Hosting` and `DemoBranch` | Omitted unless `SignedProxyOrigin` is supplied; the relay is outside this project | $0.25 if enabled |
+| Bedrock | `Model` left blank; no model invocation | $0 |
+| S3 SAM artifacts | Small staged package, lifecycle not set yet | About $0.01 or less |
+
+**Estimated monthly total:** about **$0.10** for the private API without hosting, or about **$0.35** with Amplify, before Free Plan allowances, credits and tax. This assumes the monitor schedule stays disabled, 10,000 test requests per month, small logs and no Bedrock calls. It is not a cap. The $100 credit balance and eligibility are not confirmed. The existing illustrative table below has the rate sources and assumptions.
+
+### Approval request
+
+Approve or reject each step separately:
+
+1. **Artifact upload:** `sam deploy --guided` creates an S3 bucket or reuses one for the staged Lambda package.
+2. **Stack creation:** `sam deploy --guided --stack-name railsaathi-demo --region ap-south-1 --capabilities CAPABILITY_IAM --parameter-overrides RailProvider=railradar RailUrl='' RailParameter='' MonitorParameter='' MonitorState=DISABLED Model='' SignedProxyOrigin=''`. Keep monitoring disabled, hosting omitted and parameters empty for the first deploy. The RailRadar key is supplied later through an approved SSM SecureString parameter, never in a parameter value, chat or commit.
+3. **Post-deploy verification:** signed request with the approved identity, health endpoint, five synthetic transfer cases, year rollover, IAM denial for unsigned calls, oversize body rejection and throttle check. No real passenger data.
+4. **Optional later steps, each with separate approval:** create SSM SecureString `/railsaathi/railradar` and `/railsaathi/monitor`, confirm one SNS email subscription, enable the monitor schedule, choose an in-Region Bedrock model, enable Amplify with an authenticated SigV4 relay, and set a billing alarm.
+5. **Teardown after the demo:** disable the schedule and remove the stack and test subscriptions with owner confirmation. Verify no pending schedule, subscription or billable storage remains.
+
+Stop immediately if the plan requires an upgrade, creating permissions the identity lacks, IAM grants beyond stack roles, or spending above this estimate.
 
 ## Approval and rollout
 

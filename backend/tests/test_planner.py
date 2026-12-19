@@ -65,14 +65,12 @@ class Published(unittest.TestCase):
 
 
 class Launcher(unittest.TestCase):
-    @patch("start_local.sys.stdin.isatty", return_value=True)
-    @patch("start_local.getpass.getpass", return_value="fixture")
     @patch("backend.services.planner.search")
-    def test_private_login_probe(self, search, prompt, terminal):
+    def test_private_login_probe(self, search):
         import start_local
         search.return_value = [dict(number="12074")]
         with patch.dict(os.environ, {}, clear=True), patch("sys.stdout", new_callable=io.StringIO) as stdout:
-            start_local.connect_railradar()
+            start_local.connect_railradar("fixture")
             self.assertEqual(os.environ["RAIL_PROVIDER"], "railradar")
             self.assertNotIn("fixture", stdout.getvalue())
             self.assertNotIn("RAILRADAR_API_KEY", os.environ)
@@ -80,17 +78,18 @@ class Launcher(unittest.TestCase):
             self.assertTrue(json.loads(call("/health")["body"])["railConfigured"])
             self.assertNotIn("fixture", call("/planner")["body"])
             search.side_effect = ConnectionError
-            with self.assertRaises(SystemExit):
-                start_local.connect_railradar()
+            with self.assertRaises(ConnectionError):
+                start_local.connect_railradar("fixture")
             self.assertNotIn("RAILRADAR_API_KEY", os.environ)
 
-    @patch("start_local.sys.stdin.isatty", return_value=False)
-    @patch("start_local.getpass.getpass")
-    def test_never_read_piped_credentials(self, prompt, terminal):
+    @patch("backend.services.planner.search")
+    def test_invalid_input_never_sent(self, search):
         import start_local
-        with self.assertRaises(SystemExit):
-            start_local.connect_railradar()
-        prompt.assert_not_called()
+        with patch.dict(os.environ, {}, clear=True):
+            for bad in ("", "Bearer example", "a\nb", "x"*513):
+                with self.assertRaises(ValueError):
+                    start_local.connect_railradar(bad)
+        search.assert_not_called()
 
 
 class Contract(unittest.TestCase):

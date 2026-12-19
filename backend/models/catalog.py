@@ -40,7 +40,8 @@ def validate(j):
     if j["first"].strip().lower() == j["second"].strip().lower():
         raise ValueError
     for k, limit in dict(delay=2880, onward=2880, walk=240).items():
-        if type(j[k]) is not int or not 0 <= j[k] <= limit:
+        minimum = -1440 if j["mode"] == "Live" and k != "walk" else 0
+        if type(j[k]) is not int or not minimum <= j[k] <= limit:
             raise ValueError
     if not j["walk"] or j["pace"] not in ("Standard", "Senior", "Wheelchair"):
         raise ValueError

@@ -66,6 +66,11 @@ export async function api<T>(path: string, data?: unknown): Promise<T> {
         }
       : { signal: AbortSignal.timeout(12000) },
   );
+  if (r.status === 503) {
+    const body = await r.json().catch(() => null);
+    const codes = ["inbound", "onward", "changed", "mismatch", "access", "quota"];
+    throw Error(codes.includes(body?.reason) ? body.reason : "503");
+  }
   if (!r.ok) throw Error(String(r.status));
   return r.json();
 }

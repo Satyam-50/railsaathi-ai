@@ -16,6 +16,8 @@ flowchart TD
   Join --> Data
   Handler --> Risk["Transfer calculation and ranking"]
   Handler --> Data["Rail adapters and Open-Meteo"]
+  Data --> Radar["RailRadar live API with server-side key"]
+  Data --> Weather["Open-Meteo model conditions"]
   Handler --> Store["SQLite locally or DynamoDB"]
   Handler --> Assist["Rules or optional Bedrock"]
   Timer["EventBridge disabled by default"] --> Worker["Monitor Lambda"]
@@ -29,7 +31,7 @@ flowchart TD
   Worker --> Logs
 ```
 
-Locally serve.py serves frontend/out and calls the same API Gateway v1 handler. SQLite holds API-created journeys. Browser bookmarks use localStorage independently. API-created journeys expire after 24 hours. Their random URL IDs are bearer capabilities. Keep them private. Never enter passenger identity or ticket information. Deleting a browser bookmark does not delete a registered server copy.
+Locally serve.py serves frontend/out and calls the same API Gateway v1 handler. SQLite holds API-created journeys. Browser bookmarks use localStorage independently. API-created journeys expire after 24 hours. Their random URL IDs are bearer capabilities. Keep them private. Never enter passenger identity or ticket information. Deleting a browser bookmark does not delete a registered server copy. On 19 December 2026 the live RailRadar path was verified through the local HTTP server, the monitor worker and real timetable alternatives (see [verification](testing.md)).
 
 ## Passenger workflow
 

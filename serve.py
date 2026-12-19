@@ -33,6 +33,11 @@ class Server(SimpleHTTPRequestHandler):
         # Journey paths include private capability IDs.
         self.log_message("%s %s", self.command, code)
 
+    def log_message(self, fmt, *args):
+        # pythonw has no standard streams. Do not log any request material there.
+        if sys.stderr is not None:
+            super().log_message(fmt, *args)
+
     def do_GET(self):
         if self.path.startswith("/api/"):
             return self.api()

@@ -60,7 +60,7 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). On Windows use `npm.cmd` if PowerS
 | Manual | Your scheduled interchange datetimes and delay corrections | Open-Meteo when reachable | Scheduled options for an unchanged selected pair |
 | Live | Requires an authorized RailRadar key or two-leg gateway. Polls every five minutes while visible for up to an hour | Open-Meteo at known stations | RailRadar timetable candidates only, no availability guarantee |
 
-With a [RailRadar developer key](https://railradar.in/developers), double-click **Start-RailSaathi-Live.cmd** on Windows or run `.\Start-RailSaathi.cmd --live` in a private Windows terminal. Enter the key at the hidden prompt. The launcher verifies a train lookup first. The interactive key stays in backend memory and is never passed to the browser. Rotate any key visible in screenshots before use. In the RailRadar planner, enter either train number and choose **Track** for the provider's current run. Check its origin date before using it. A single train report never fills in the other train's delay. The timetable and live status remain separate. Live mode requires two valid observations. Authenticated provider access remains unverified in this release. The automated railway tests use fixtures.
+With a [RailRadar developer key](https://railradar.in/developers), double-click **Start-RailSaathi-Live.cmd** on Windows or run `.\Start-RailSaathi.cmd --live` in a private Windows terminal. Enter the key at the hidden prompt. The launcher verifies a train lookup first. The interactive key stays in backend memory and is never passed to the browser. Rotate any key visible in screenshots before use. In the RailRadar planner, enter either train number and choose **Track** for the provider's current run. Check its origin date before using it. A single train report never fills in the other train's delay. The timetable and live status remain separate. Live mode requires two valid observations. Authenticated RailRadar train, station, schedule, timetable and single-run lookups were verified on 18 December 2026. On 19 December 2026, a genuine two-train live check for 12616 and 12622 at Vijayawada (BZA) returned a fresh observation, a +131 minute comfortable margin and five real later trains. The automated railway tests use fixtures.
 
 Select **Enter times manually** to enter two trains and use the local date at the interchange for each event. For an overnight change, set the second date to the next day. **हिंदी** switches the planner, simulator, risk explanation, assistant, alerts and weather to Hindi. Browser date controls follow device settings.
 
@@ -135,7 +135,7 @@ python tests/provider_browser.py
 python -m tests.weather_smoke
 ```
 
-On 18 December 2026, 49 backend tests, 13 startup and setup tests, lint, type checking, static export and two Chromium suites passed locally. These cover real HTTP, desktop and 360px views, Hindi, overnight travel, manual recovery and a synthetic upstream for monitoring. Open-Meteo returned real responses after intermittent timeouts. The SAM sequence includes five disruption events and two published timetable events. See [measurements and limits](docs/testing.md).
+On 18 December 2026, 49 backend tests, 13 startup and setup tests, lint, type checking, static export and two Chromium suites passed locally. These cover real HTTP, desktop and 360px views, Hindi, overnight travel, manual recovery and a synthetic upstream for monitoring. Open-Meteo returned real responses after intermittent timeouts. The SAM sequence includes five disruption events and two published timetable events. On 19 December 2026, 56 backend tests, 13 setup tests, lint, type checking, static export, SAM lint and build and the seven-event staged smoke test passed locally. The live check used real RailRadar data over local HTTP and the monitor worker. See [measurements, live evidence and limits](docs/testing.md).
 
 With AWS SAM CLI, Python 3.12 and a running Docker engine, run the following from the root without deploying.
 
@@ -150,7 +150,7 @@ For a direct staged handler check without Docker, run `python infrastructure/smo
 
 ## Limitations and attribution
 
-- No verified railway feed, real-time booking, platform accessibility guarantee, seat inventory or ticket validity check is included. Confirm travel decisions with the railway.
+- Live RailRadar tracking works only with an authorized key or gateway. It is not an official Indian Railways feed. The offline timetable cannot establish current operation, and no booking, platform accessibility guarantee, seat inventory or ticket validity check is included. Confirm travel decisions with the railway.
 - Current conditions are model data near the selected station from [Open-Meteo](https://open-meteo.com/). They do not forecast the passenger's chosen journey date.
 - Hosted AWS, real email delivery and Bedrock calls are unverified. The monitoring design targets a small private demo. See the [security review](docs/security.md) before any public deployment.
 - OpenAI ChatGPT and Codex assisted with implementation, translation, visuals, tests and documentation. See [AI usage disclosure](docs/ai-usage.md) and [license](LICENSE).

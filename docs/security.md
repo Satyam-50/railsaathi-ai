@@ -2,7 +2,7 @@
 
 ## Scope and findings
 
-The review covered the files selected for publication, dependency manifest and lock, local server, provider boundaries, AWS permissions, data retention and the CI workflow. Pattern checks found no embedded credentials in the reviewed source. They are not a proof that every possible secret is absent.
+The review covered the files selected for publication, dependency manifest and lock, local server, provider boundaries, AWS permissions, data retention and the CI workflow. Pattern checks found no embedded credentials in the reviewed source. They are not a proof that every possible secret is absent. The RailRadar key entered by the owner is stored only in Windows Credential Manager for that Windows user and is read into server memory by the live launcher. It is not written to project files, environment variables, build output or the browser.
 
 The first Windows install reported 15 npm findings, including two critical. The review removed unrelated workspace entries, updated Next.js and its ESLint configuration to 16.5.3, and refreshed affected transitive versions. The [clean lockfile audit](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50093180032/job/154444595124) reported zero findings for both production and full dependencies. Rerun the audit regularly. Advisory data changes over time.
 
@@ -14,7 +14,7 @@ The first Windows install reported 15 npm findings, including two critical. The 
 - The API Lambda can read and write journey records. The monitor can scan and write records and publish to the owner topic. Bedrock permissions are conditional on a configured model. Never put secrets in frontend environment variables, SAM source, CLI history or saved deployment parameters.
 - Explicit exclusions cover .env files, private keys, local databases, node_modules, build output, deployment staging, logs and generated video. README images are sanitized simulation screenshots.
 - Hosted GET and POST use IAM signing. The template does not grant any user invocation rights. Throttles and concurrency limit load without guaranteeing a spend ceiling. Monitoring defaults off. Lambda roles have separate seven-day log groups, conditional SSM access to specific parameters and no blanket service privileges.
-- Setup requires a temporary browser identity, checks the configured profile and STS principal, and limits the generated MCP entry to documentation, skills and region queries. Inspect the actual settings before restarting the client. No AWS identity was authenticated during this review.
+- Setup requires a temporary browser identity, checks the configured profile and STS principal, and limits the generated MCP entry to documentation, skills and region queries. Inspect the actual settings before restarting the client. No AWS identity was authenticated during this review; the earlier root sign-in was rejected and signed out. AWS CLI 2.44.3 is installed for the current user, the `railsaathi` profile has no stored keys, and MCP is configured read-only pending a non-root sign-in.
 
 ## Remaining risks before public hosting
 

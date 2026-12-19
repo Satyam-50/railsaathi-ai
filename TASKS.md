@@ -61,12 +61,56 @@
 - [x] Verify HTTP, desktop, mobile, 49 backend tests, 13 setup cases, production build and both browser suites. Check Open-Meteo and cache behavior.
 - [x] Validate and build the SAM package locally. Exercise seven staged events and add them to the Docker job. See the matching GitHub Actions run for the container results.
 - [x] Update the README, architecture, methodology, data terms, recording guide, verification and disclosure.
-- [ ] Compare two actual running trains with an authorized RailRadar account. The user supplies the key privately on their own machine.
+- [x] Compare two actual running trains with an authorized RailRadar account on 19 December 2026: 12616 and 12622 changing at Vijayawada (BZA), fresh live estimates, +131 minute comfortable margin and five real later trains.
 
 ## Private access and single-train status
 
 - [x] Separate current-run reports from two-train risk. Require provider observation times and suppress stale delays.
 - [x] Add a dedicated Windows live launcher. Keep the interactive key out of the inherited process environment.
 - [x] Cover a single run, mismatched identifiers, service changes, missing observations and key rejection with synthetic tests.
-- [ ] Confirm the actual key and current running observations on the owner's desktop.
-- [ ] Complete browser AWS sign-in with existing permissions, verify STS, configure Codex MCP and confirm installed skills.
+- [x] Confirm authenticated train, station, schedule and alternative searches on Windows. Two live connections returned 503 on the previous launcher.
+- [x] Configure Codex MCP read-only allowlist and confirm installed skills (18 December 2026).
+- [ ] Complete browser AWS sign-in with an existing non-root identity, verify STS and account-level permissions, quotas and credits.
+
+## AWS connectivity and deployment preparation · 18 December 2026
+
+- [x] Diagnose Windows Installer error 1601. The `msiserver` service was stopped; start it, verify the Amazon signature on `AWSCLIV2-User.msi`, and install AWS CLI 2.44.3 for the current user.
+- [x] Update `Setup-AWS.ps1` to find the per-user AWS CLI and retry an installer once after trying to start `msiserver`. Validate the offline preflight and setup tests.
+- [x] Configure the `railsaathi` profile for `ap-south-1` with JSON output and no stored keys.
+- [x] Reject the root sign-in: confirm with one read-only STS query, log out, and remove the cached `login_session` metadata.
+- [x] Prepare Codex MCP: merge `aws-mcp` with the project-local `uvx.exe`, `railsaathi` proxy profile, read-only proxy flag and five-tool allowlist. Verify unsigned `initialize`, `tools/list`, catalog reachability and Codex-only skills.
+- [x] Confirm public Free Plan service eligibility for Lambda, API Gateway, DynamoDB, EventBridge, Bedrock, SNS, CloudWatch, IAM, Systems Manager and Amplify. Confirm Nova Lite uses an APAC cross-Region profile in Mumbai.
+- [x] Document the deployment readiness gaps, read-only commands and current blockers in `docs/aws-deployment.md`.
+- [ ] Complete browser sign-in with an existing non-root, least-privilege AWS identity. The first attempt returned root and was rejected.
+- [ ] Verify STS, Bedrock model availability, service quotas and account credit or Free Plan status in `ap-south-1` with the non-root session.
+- [ ] Create approved SSM SecureStrings and SNS email subscription, choose an approved in-Region Bedrock model, and deploy only after explicit approval.
+
+## Live provider verification · 18 December 2026
+
+- [x] Verify authenticated RailRadar station search, train search, schedule details and the Howrah station board with the owner-supplied key in process memory only. The key was not written to the project or environment files.
+- [x] Verify genuine running-train status: train 13072, origin 2026-12-18, was running at 23:20 IST with an observed delay and a current observation timestamp.
+- [x] Read RailRadar quota headers: 500 requests per month and 30 per minute, with 475 monthly requests remaining at the check. No HTTP 401 or 429 occurred.
+- [x] Diagnose the HTTP 503 on two-train tracking: 12074 and 12023 on 19 December 2026 had not started near midnight IST. The station board marked them not-started and supplied no interchange estimate. The adapter returned 503 with reason `inbound` and the UI asked the passenger to retry when running or enter delays manually. No delay was invented.
+- [x] Confirm RailRadar timetable matching for 12074 and 12023 returns the Howrah connection with 85 scheduled minutes.
+- [x] Update README and docs/data-sources.md to record the verified authenticated lookups, the pending two-train observation and the HTTP 503 reason behavior.
+- [x] Verify a complete two-train live observation while both runs are active: 12616 and 12622 at Vijayawada (BZA) on 19 December 2026. Local HTTP returned Comfortable with +131 to +139 minute margins, fresh estimates and five real later trains. The monitoring worker recorded the live history without a duplicate SNS message. Found and fixed a predicted-departure adapter check, with a regression test; 56 backend tests pass.
+- [x] Save the RailRadar key in Windows Credential Manager for this Windows user and verify the live adapter through the API handler on 19 December 2026: planner flag true, train search, station search, timetable connection 12074 to 12023 via HWH, and single-run status for 12023 (running, origin 2026-12-19, delay 24 min, age 0).
+- [ ] Rotate the key that was shared in chat, then enter the new key through the masked live launcher if the saved key should be replaced.
+
+## Hackathon readiness · 19 December 2026
+
+- [x] Reconfirm AWS CLI 2.44.3 runs from the per-user install and the `railsaathi` profile has no stored keys; error 1601 was resolved earlier by starting `msiserver`.
+- [x] Confirm read-only Codex MCP entry with five allowed tools and the nine installed AWS skills.
+- [x] Verify genuine live two-train risk over real local HTTP, monitoring worker and real later-train alternatives. Fix the predicted-departure adapter defect and add a regression test.
+- [x] Pass 56 backend tests, 13 setup tests, frontend lint, type check and production export, SAM lint and build, and the seven-event staged smoke test.
+- [x] Update README, data sources, testing, security, AI disclosure, architecture diagram, submission description, demo script and the AWS deployment plan with an exact cost estimate for approval in docs/aws-deployment.md.
+- [ ] Complete the non-root AWS browser sign-in, then verify STS, Mumbai region, Bedrock model availability, quotas, Free Plan service eligibility and credits read-only. No deployment before explicit approval.
+- [ ] Push the verified commit to GitHub main (waiting for GitHub credential prompt if needed).
+- [ ] Rotate the RailRadar key shared in chat and save the replacement through the masked live launcher.
+
+## Windows graphical sign-in and live checks
+
+- [x] Reconcile local sources with the verified main revision, checking content hashes.
+- [ ] Replace terminal entry with a native masked form, authenticated verification and per-user Windows credential storage.
+- [ ] Check restart, credential changes, failures, browser launch and offline mode without real keys in tests.
+- [ ] Check genuine running observations and transfer status independently after private sign-in.

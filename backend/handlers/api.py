@@ -7,6 +7,7 @@ import time
 from backend.models.catalog import STATIONS, TRAINS, validate
 from backend.providers.feeds import latest, weather, station_search, railradar_configured
 from backend.providers.config import secret
+from backend.providers.railway import LiveGap
 from backend.risk_engine.core import calculate
 from backend.services import planner
 from backend.services.assistant import explain
@@ -142,6 +143,8 @@ def handler(event, context=None):
         result = route(event["httpMethod"],"/"+path.lstrip("/"),body,
                        headers,
                        event.get("queryStringParameters") or {})
+    except LiveGap as gap:
+        status,result = 503,{"error":"Live transfer unverified.", "reason":gap.code}
     except ConnectionError:
         status,result = 503,{"error":"Railway feed unavailable. Enter the delays manually."}
     except PermissionError:
