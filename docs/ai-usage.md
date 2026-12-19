@@ -14,4 +14,13 @@ For Phase 4, ChatGPT and Codex assisted with reading public railway tables and p
 
 Codex assisted with the private Windows launcher, the current-run view, credential isolation, setup diagnostics and additional regression tests. The provider browser test uses a synthetic response. A successful automated build or simulated status check cannot demonstrate that an individual provider key works. No credential screenshot is part of the repository.
 
-On 19 December 2026, Codex fixed a live adapter defect found with genuine RailRadar data: predicted future departure estimates are now accepted, and only a departed status invalidates a leg. It also verified a real two-train connection, the monitoring worker and real alternatives with the owner's key in process memory, and updated the deployment approval plan, documentation and tests. All credential handling stayed outside the repository. No cloud resource was created and no AWS identity was verified in that session.
+On 19 December 2026, work with AI assistance fixed a live adapter defect found with genuine RailRadar data: predicted future departure estimates are now accepted, and only a departed status invalidates a leg. The project also verified a real two-train connection, the monitoring worker and real alternatives with the owner's key in process memory, and updated the deployment approval plan, documentation and tests. All credential handling stayed outside the repository. No cloud resource was created and no AWS identity was verified in that session.
+
+
+## Final preparation · 19 December 2026
+
+OpenAI ChatGPT and Codex helped with the bilingual outage experience, local request protections, axe-core tests, browser captures, architecture graphic, verification and editorial work. Freebuff assisted with code review and fixes in the 19 December work, including the predicted-departure path. See the [recorded contribution](https://github.com/Satyam-50/railsaathi-ai/commit/d19593d).
+
+The guide cut uses Microsoft Zira Desktop speech synthesis, automated Chromium captures of the local application and FFmpeg encoding. The SAM panel transcribes the command and outputs from [a real Docker job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274). It contains no hosted account footage. The [railway and weather credits](data-sources.md) identify the underlying data sources and restrictions.
+
+The app uses [Next.js](https://github.com/vercel/next.js) and [React](https://github.com/facebook/react) under MIT licences, [Lucide icons](https://lucide.dev/license) under the project's ISC and MIT terms, and [AWS SAM CLI](https://github.com/aws/aws-sam-cli) under Apache 2.0. Verification uses [Playwright](https://github.com/microsoft/playwright) and [axe-core](https://github.com/dequelabs/axe-core). Third-party materials retain their own terms.

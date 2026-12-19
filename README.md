@@ -12,6 +12,10 @@ A no-login Indian railway transfer planner for the **Fog Mode** challenge at AWS
 
 [Run locally](#run-locally) · [How it works](#how-it-works) · [Verification](#verification) · [Demo script](docs/demo.md) · [Submission writeup](docs/submission.md) · [हिन्दी में मोबाइल दृश्य](docs/planner-hi.jpg)
 
+**Judge walkthrough** · [2:19 recording guide](docs/demo.md) · [AWS SAM evidence](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274) · [Test results](docs/testing.md)
+
+The quickest way to try Fog Mode is **Try demo → High risk → Wheelchair → Stop updates → Restore feed**. Watch the required 50 minutes stay visible while the available time, margin and later services disappear during the outage. The alert history shows the change and recovery. No sign-in is required.
+
 ## Plan a connection
 
 1. Choose **Bhubaneswar → Patna Junction**, boarding on **19 December 2026**. Leave both train filters empty or enter **12074** and **12023**. Use **Find connections** and select **Check transfer**.
@@ -29,7 +33,7 @@ Choose **Try demo** or open [Demo mode](http://127.0.0.1:8080/?demo=1) on the de
 | On time | 165 min | 30 min | +135 min | Comfortable transfer |
 | First train delayed 150 min | 15 min | 30 min | −15 min | High risk and later departures |
 | Wheelchair assistance added | 15 min | 50 min | −35 min | The 20:30 example leaves 10 min spare |
-| Feed silent for 35 min | Provisional | 50 min | Provisional | Uncertain, with recommendations withheld |
+| Feed silent for 35 min | Unknown | 50 min | Unknown | Uncertain, with recommendations withheld |
 | Fresh update with unchanged delays | 15 min | 50 min | −35 min | The high-risk result returns |
 
 ![A delayed arrival at 19:30 leaves only 15 minutes before departure, with later options below](docs/delay.jpg)
@@ -76,7 +80,7 @@ Saved snapshots stay in local browser storage. Reopen one to resume foreground m
 
 ### Connect a non-root AWS session
 
-For an existing Windows account, run **Connect-RailSaathi-AWS.cmd** after the developer can sign in. Select the intended non-root IAM identity in the AWS browser prompt. The launcher requests temporary credentials and refuses root, a different account, ambient keys and conflicting credential sources. It checks STS before linking the `railsaathi` profile in Mumbai. It leaves stored credentials to the AWS CLI, prints no identity values, and makes read-only Bedrock inventory and service-quota catalog checks. A successful listing does not establish permission to invoke a model. This launcher does not grant access, provision resources or change billing.
+This optional path is separate from the hackathon demo. After the account owner confirms readiness, run **Connect-RailSaathi-AWS.cmd** after the developer can sign in. Select the intended non-root IAM identity in the AWS browser prompt. The launcher requests temporary credentials and refuses root, a different account, ambient keys and conflicting credential sources. It checks STS before linking the `railsaathi` profile in Mumbai. It leaves stored credentials to the AWS CLI, prints no identity values, and makes read-only Bedrock inventory and service-quota catalog checks. A successful listing does not establish permission to invoke a model. This launcher does not grant access, provision resources or change billing.
 
 Use `python -m infrastructure.aws_connection` to check an existing browser profile without changing it. If AWS requires a password reset, complete that step privately with your administrator before retrying. A profile or installed toolkit alone cannot prove account access.
 
@@ -95,26 +99,9 @@ Use `python -m infrastructure.aws_connection` to check an existing browser profi
 
 ## Architecture
 
-```mermaid
-flowchart TD
-  UI["Next.js static frontend"] --> Local["Local Python HTTP"]
-  UI -. "Optional hosting" .-> Host["Amplify and external signing relay"]
-  Host --> Gateway["API Gateway with AWS IAM"]
-  Local --> API["Shared Python handler"]
-  Gateway --> App["Application Lambda"]
-  App --> API
-  API --> Planner["Schedule join and timetable validation"]
-  Planner --> Feeds
-  API --> Engine["Transfer risk engine"]
-  API --> Feeds["Rail adapters and Open-Meteo"]
-  API --> DB["SQLite locally or DynamoDB"]
-  API --> Advice["Rules or optional Bedrock"]
-  Schedule["EventBridge disabled by default"] --> Worker["Monitoring Lambda"]
-  Worker --> DB
-  Worker --> Engine
-  Worker --> Feeds
-  Worker --> SNS["SNS owner topic"]
-```
+![The local Next.js planner and AWS SAM CLI in Docker run the same Python handler. Missing data pauses recommendations.](docs/architecture.svg)
+
+The [architecture notes](docs/architecture.md) distinguish the running local paths from the proposed hosted system.
 
 **AWS demonstration** · [Open the current checks and choose the sam job](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml). The workflow builds the application and invokes the Lambda in local Docker containers. It never deploys. The optional hosted design requires a separate authenticated SigV4 relay for the browser. An owner must authorize infrastructure, paid calls and any grants separately.
 
@@ -149,7 +136,7 @@ python tests/provider_browser.py
 python -m tests.weather_smoke
 ```
 
-On 18 December 2026, 49 backend tests, 13 startup and setup tests, lint, type checking, static export and two Chromium suites passed locally. These cover real HTTP, desktop and 360px views, Hindi, overnight travel, manual recovery and a synthetic upstream for monitoring. Open-Meteo returned real responses after intermittent timeouts. The SAM sequence includes five disruption events and two published timetable events. On 19 December 2026, 56 backend tests, 13 setup tests, lint, type checking, static export, SAM lint and build and the seven-event staged smoke test passed locally. The live check used real RailRadar data over local HTTP and the monitor worker. See [measurements, live evidence and limits](docs/testing.md).
+**19 December 2026** · 58 backend tests passed. [Windows CI](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50512477443) passed all 29 setup and desktop checks. The managed local session skipped one vault check. Both Chromium suites, ten axe-core states, lint, type checking, production export, both npm audits and the Open-Meteo cache check passed. See [reproduction steps, historical railway evidence and limits](docs/testing.md). The [Actions workflow](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) runs a separate Windows job and the Docker SAM invocation sequence.
 
 With AWS SAM CLI, Python 3.12 and a running Docker engine, run the following from the root without deploying.
 
@@ -167,4 +154,4 @@ For a direct staged handler check without Docker, run `python infrastructure/smo
 - Live RailRadar tracking works only with an authorized key or gateway. It is not an official Indian Railways feed. The offline timetable cannot establish current operation, and no booking, platform accessibility guarantee, seat inventory or ticket validity check is included. Confirm travel decisions with the railway.
 - Current conditions are model data near the selected station from [Open-Meteo](https://open-meteo.com/). They do not forecast the passenger's chosen journey date.
 - Hosted AWS, real email delivery and Bedrock calls are unverified. The monitoring design targets a small private demo. See the [security review](docs/security.md) before any public deployment.
-- OpenAI ChatGPT and Codex assisted with implementation, translation, visuals, tests and documentation. See [AI usage disclosure](docs/ai-usage.md) and [license](LICENSE).
+- OpenAI ChatGPT, Codex and Freebuff assisted with implementation, translation, visuals, tests and documentation. See [AI usage disclosure](docs/ai-usage.md) and [license](LICENSE).

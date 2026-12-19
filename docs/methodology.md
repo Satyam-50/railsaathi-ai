@@ -6,7 +6,7 @@ Available minutes = estimated departure minus estimated arrival. Required minute
 
 Margin = available − required. Comfortable starts at 20, tight at 5, critical at 0 and high risk below 0. A negative margin indicates insufficient time under the selected assumptions. The connecting train may still be present.
 
-Freshness changes at 5, 15 and over 30 minutes. Missing or stale data overrides the risk label and removes alternatives. Figures shown then are provisional. Simulation freezes the selected age. Manual age advances with elapsed time. A live update requires a provider observation timestamp. A failed poll does not refresh the timestamp.
+Freshness changes at 5, 15 and over 30 minutes. Missing or stale data overrides the risk label and removes alternatives. Only the transfer requirement and clearly marked scheduled times remain visible. The active margin and deadline are withheld. The engine retains raw arithmetic for diagnostics. Consumers must gate estimates on the risk label. Simulation freezes the selected age. Manual age advances with elapsed time. A live update requires a provider observation timestamp. A failed poll does not refresh the timestamp.
 
 A deterministic seed of 42 drives 5,000 trials. Net delay perturbation is normal with standard deviation 5, 10 or 20 minutes depending on freshness. The walking perturbation is independent and uniform from −3 to +6 minutes. Clamp total walking to at least one minute, including for passengers entering very short transfers. Count trials with nonnegative adjusted margin. This sensitivity experiment is illustrative and uncalibrated. No accuracy or catch probability is claimed.
 

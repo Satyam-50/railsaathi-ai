@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" width="1280" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">RailSaathi AI · Two ways to run the same connection check</title>
+  <desc id="desc">The passenger uses the static Next.js app over loopback HTTP. Separately, seven API Gateway events exercise the same Python handler in a local Docker Lambda runtime through AWS SAM CLI. A freshness check gates the transfer decision and later train recommendations. No cloud resources are required.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#71ccff"/></marker>
+    <style>
+      text{font-family:"Segoe UI",Arial,sans-serif;fill:#f7fbff;font-size:22px}
+      .heading{font-size:37px;font-weight:700;letter-spacing:-1px}
+      .k{font-size:16px;letter-spacing:2px;font-weight:700;fill:#91c8ff}
+      .strong{font-size:24px;font-weight:700}
+      .body{font-size:19px;fill:#d7e6ff}
+      .rail{fill:none;stroke:#71ccff;stroke-width:3;marker-end:url(#arrow)}
+      .box{fill:#142f54;stroke:#315077;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1280" height="620" rx="20" fill="#081932"/>
+  <text x="52" y="56" class="k">RAILSAATHI AI   /   LOCAL ARCHITECTURE</text>
+  <text x="52" y="113" class="heading">One decision engine, two ways to run it</text>
+  <g class="box">
+    <rect x="52" y="163" width="345" height="132" rx="16"/>
+    <rect x="52" y="333" width="345" height="144" rx="16" stroke="#ffba5e"/>
+    <rect x="477" y="205" width="320" height="226" rx="16" fill="#1648a0" stroke="#5796ff"/>
+    <rect x="883" y="163" width="345" height="132" rx="16" stroke="#58dcc0"/>
+    <rect x="883" y="333" width="345" height="144" rx="16"/>
+  </g>
+  <path class="rail" d="M397 230H421Q437 230 437 246V268Q437 283 453 283H474"/>
+  <path class="rail" d="M397 405H421Q437 405 437 389V367Q437 352 453 352H474"/>
+  <path class="rail" d="M797 283H818Q839 283 839 262V246Q839 230 855 230H880"/>
+  <path class="rail" d="M797 352H818Q839 352 839 373V389Q839 405 855 405H880"/>
+  <text x="76" y="199" class="k">PASSENGER</text>
+  <text x="76" y="237" class="strong">Next.js planner</text>
+  <text x="76" y="269" class="body">English or Hindi · local HTTP</text>
+  <text x="76" y="370" class="k" style="fill:#ffca80">AWS SAM CLI</text>
+  <text x="76" y="407" class="strong">Lambda in Docker</text>
+  <text x="76" y="441" class="body">7 API Gateway test events</text>
+  <text x="504" y="246" class="k" style="fill:#cbe3ff">PYTHON HANDLER</text>
+  <text x="504" y="292" class="strong">Connection risk</text>
+  <text x="504" y="333" class="body">Match trains and dates</text>
+  <text x="504" y="365" class="body">Check update quality</text>
+  <text x="504" y="397" class="body">Allow for transfer needs</text>
+  <text x="908" y="199" class="k" style="fill:#74efd1">USABLE TIMES</text>
+  <text x="908" y="237" class="strong">Show the margin</text>
+  <text x="908" y="269" class="body">Rank feasible later trains</text>
+  <text x="908" y="370" class="k">STALE OR CONFLICTING</text>
+  <text x="908" y="407" class="strong">Withhold advice</text>
+  <text x="908" y="441" class="body">Recalculate on recovery</text>
+  <path d="M52 520H1228" stroke="#345276"/>
+  <text x="52" y="566" class="body">Inputs · Published timetable, manual estimates or simulation</text>
+  <text x="1228" y="566" class="body" text-anchor="end">Optional · RailRadar and Open-Meteo</text>
+</svg>

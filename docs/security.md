@@ -1,5 +1,11 @@
 # Security review · 18 December 2026
 
+## Local request review · 19 December 2026
+
+The local API now requires exactly one loopback Host on the bound port. When sent, the browser Origin must match that host and port. Same-site requests from other origins and cross-site requests are rejected. The browser suite confirms real HTTP 403 responses for foreign hosts, null and mismatched origins and inappropriate Fetch Metadata headers. It also checks normal same-origin access and the frame restriction. Unit tests cover absent and duplicate Host headers. The server also blocks framing, object embeds and changes to the base URL.
+
+Loopback filtering does not authenticate local software. Use the app on a trusted computer and never expose this development server on a public interface. The dependency and source checks are scoped tests, not a penetration test.
+
 ## Scope and findings
 
 The review covered the files selected for publication, dependency manifest and lock, local server, provider boundaries, AWS permissions, data retention and the CI workflow. Pattern checks found no embedded credentials in the reviewed source. They are not a proof that every possible secret is absent. The RailRadar key entered by the owner is stored only in Windows Credential Manager for that Windows user and is read into server memory by the live launcher. It is not written to project files, environment variables, build output or the browser.

@@ -1,6 +1,14 @@
 # RailSaathi architecture
 
-The Next.js export and Python API share one origin locally. The same API Gateway v1 handler runs in the SAM container. The hosting path below requires separate approval and a signing relay.
+![Two local entry points feed one Python connection engine](architecture.svg)
+
+The local server handles HTTP requests from the static Next.js planner. The [AWS SAM test driver](../infrastructure/smoke.py) independently submits API Gateway events to a Lambda runtime in Docker. Both paths use [the same Python entry point](../backend/handlers/api.py). The [recorded SAM job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274) covers five disruption steps and two timetable events.
+
+The visible browser polls live observations on five-minute intervals, skips hidden tabs and pauses after one hour. Resuming visibility only checks when due. When data quality fails, the passenger still sees the personal time requirement, with scheduled times labelled separately. Available time, margin, deadline and later departures are withheld. An older assistant answer is cleared on a new result. History stores the initial risk and subsequent changes, never a new row for the same consecutive label.
+
+## Proposed hosting and monitoring
+
+The hosting path below requires separate approval and a signing relay. It has not been deployed.
 
 ```mermaid
 flowchart TD

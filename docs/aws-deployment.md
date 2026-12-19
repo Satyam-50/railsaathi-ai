@@ -1,6 +1,6 @@
 # RailSaathi on AWS Mumbai
 
-**Decision on 19 December 2026 — keep the demo local until approval.** No stack, IAM grant, hosting, model invocation or plan change is approved. The project owner reports a Free Plan with $100 in credits. The current balance, expiry, service eligibility and account identity have not been checked. This document sets out the proposed deployment and the exact approval request below.
+**Local AWS SAM is the submission path.** The cloud plan below is optional. Pause all account checks and sign-in until the account owner confirms readiness. Deployment, permission changes, spending and plan changes need separate explicit approval. Use no permanent keys and no root CLI session.
 
 ## Local Windows setup
 
@@ -32,23 +32,24 @@ if (Test-Path .\.aws-toolkit\Scripts\uvx.exe) {
 
 If this folder moves, use the standard installers. Virtual environments are machine-specific. If a new session is needed, reopen PowerShell, restore the optional path line, then run `.\Setup-AWS.ps1 -Configure` only when the existing limited identity is ready. Answer the AWS experience question locally. Stop at any request to grant permissions or change the plan.
 
-### Connectivity check · 18 December 2026
+### Connectivity check
 
-- **AWS CLI fixed.** The Windows Installer service (`msiserver`) was stopped, so `msiexec` returned error 1601 even though the signed installers were valid. Starting that service allowed the official per-user `AWSCLIV2-User.msi` to install after its Amazon signature check passed. AWS CLI **2.44.3** is now at `%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2\aws.exe`. `Setup-AWS.ps1` now finds that per-user path and retries an installer once after trying to start `msiserver`. This needed no administrator change to Windows Installer policy.
-- **Profile prepared, but sign-in returned root.** The `railsaathi` profile is set to `ap-south-1` and JSON output with no stored keys. The browser sign-in completed, and the CLI reported that the profile received **root** credentials. The project rules require a non-root identity, so one read-only STS caller-identity query classified the session as root, then `aws logout --profile railsaathi` removed the cached login and the `login_session` line was cleared. No account data from that session was used. Account-level STS, Bedrock listing, quotas and Free Plan eligibility remain **unchecked** until an existing non-root identity signs in.
-- **MCP and toolkit prepared.** The `aws-mcp` server was merged into `%USERPROFILE%\.codex\config.toml` without changing the existing `node_repl` entry. It uses the project-local `uvx.exe`, the `railsaathi` proxy profile and the read-only proxy flag. Only these tools are allowed: `aws___search_documentation`, `aws___read_documentation`, `aws___retrieve_skill`, `aws___list_regions`, `aws___get_regional_availability`. The MCP proxy completed an unsigned `initialize` and `tools/list` handshake to `us-east-1`, and the toolkit catalog was reachable unsigned. Skills installed for Codex only: `amazon-bedrock`, `amazon-dynamodb`, `amazon-eventbridge-event-bus`, `aws-billing-and-cost-management`, `aws-cloudformation`, `aws-security`, `aws-serverless`, `connecting-lambda-to-api-gateway`, `connecting-lambda-to-dynamodb`.
-- **Status on 19 December 2026.** AWS CLI 2.44.3 runs from the per-user install. The `railsaathi` profile still has no stored keys. The browser sign-in flow was started again and was waiting for a non-root owner session at the time of this check; STS and account verification did not run. MCP remains configured read-only with the five-tool allowlist. The owner still needs to finish browser sign-in with a non-root identity and then run the read-only checks below.
+- The installed AWS CLI, SAM CLI, uvx, read-only Agent Toolkit configuration and offline identity guards have been checked. They do not prove access to a cloud account.
+- The local check uses [SAM CLI in Docker](demo.md#reproduce-the-aws-portion). The desktop app does not need an AWS profile. Keep real credentials out of CI.
+
 - **Free Plan and Bedrock facts from public documentation.** The [new AWS experience service list](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html) includes API Gateway, Bedrock, CloudWatch Logs, DynamoDB, EventBridge, IAM, Lambda, SNS, Systems Manager and Amplify for the Free Tier, and excludes multi-Region and cross-Region features. The [Nova Lite model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-lite.html) shows in-Region inference in `us-east-1` but only APAC cross-Region inference profiles for Mumbai, so Nova Lite would route outside `ap-south-1`. The template currently grants `bedrock:InvokeModel` only for an in-Region foundation-model ARN when `Model` is set. Leave `Model` blank (rules-only advice) until a non-root session confirms an in-Region on-demand model with `aws bedrock list-foundation-models --region ap-south-1 --profile railsaathi`. The account's credit balance, expiry and service eligibility were not queried and are not confirmed.
-- **Read-only checks for the next session.** Never paste the output into chat or commit it.
 
-```powershell
-aws sts get-caller-identity --profile railsaathi --region ap-south-1 --query "length(Arn)" --output text
-aws bedrock list-foundation-models --profile railsaathi --region ap-south-1 --query "length(modelSummaries)" --output text
-aws bedrock list-inference-profiles --profile railsaathi --region ap-south-1 --query "length(inferenceProfileSummaries)" --output text
-aws agent-toolkit list-available-skills --region us-east-1 --profile railsaathi --query "length(skills)" --output text
-```
+## Recovering developer access
 
-  The identity command must return an ARN that does not end in `:root`. Sign out of any root session before continuing. `python -m unittest tests.test_setup` reruns the offline toolkit checks, and `sam validate --lint`, `sam build` and the staged smoke test cover the template.
+Wait for the account owner's explicit confirmation before using the optional tools in this section. Never retry a failed password change repeatedly. Account-specific support correspondence and identifiers belong outside this repository.
+
+The IAM reset page combines two causes. A [ChangePassword](https://docs.aws.amazon.com/IAM/latest/APIReference/API_ChangePassword.html) event with `PasswordPolicyViolation` means the submitted password broke a policy rule. `AccessDenied` means the request was denied. An explicit deny and a missing identity-based allow require different remedies. A missing event, an unreadable event history or the generic browser error cannot distinguish them. An administrator can review the effective `iam:ChangePassword` permission on the developer's own IAM user and `iam:GetAccountPasswordPolicy` separately. No grant is part of this procedure.
+
+**Optional evidence check.** Only with an existing authorized non-root audit identity for this account, run `python -E -s -m infrastructure.aws_connection --login --diagnose`. Select the audit identity in the AWS browser. The helper does not link that session to the project profile. It refuses a root reference before STS. It reads [the account plan](https://docs.aws.amazon.com/cli/latest/reference/freetier/get-account-plan-state.html) and searches up to 50 recent ChangePassword events for the developer. These global services use us-east-1. It prints a classification and never prints event contents. This does not enable a trail, request IAM changes or provision resources. Without suitable audit access, use Support.
+
+**Once developer sign-in works**, open Connect-RailSaathi-AWS.cmd and select only the developer. For an already linked non-root profile use `python -E -s -m infrastructure.aws_connection`. The profile reference is checked before a signed identity request. A length check on an ARN cannot identify root. The read-only inventory covers STS, Bedrock catalog and profiles, Lambda concurrency, DynamoDB and API Gateway inventories, and applied service quotas in ap-south-1. The [Free Tier endpoint](https://docs.aws.amazon.com/general/latest/gr/billing.html) reports account-wide credits. Unavailable data remains unverified. A catalog result does not establish model invocation rights.
+
+**Deployment remains on hold.** For the first deployment verify at least 104 unreserved Lambda concurrency units, since the template reserves three for the API and one for the monitor and [Lambda leaves 100 unreserved](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html). If that check fails, review a lower-impact template separately. Do not change quotas. Obtain explicit approval of costs, roles, changes and cleanup only after authenticated review.
 
 ## Sign-in and Codex
 
@@ -63,12 +64,7 @@ aws agent-toolkit list-available-skills --region us-east-1 --profile railsaathi 
 
 If an existing aws-mcp entry or environment is found, the helper stops for reconciliation. It can leave earlier successful steps in place. Inspect the existing local configuration privately, retain unrelated settings and merge only missing fields into that entry. Do not delete your config. For Codex, place `AWS_MCP_PROXY_PROFILES`, `AWS_REGION` and `AWS_DEFAULT_REGION` in its server environment. The sample [Codex TOML](../infrastructure/codex-aws.example.toml) is inactive. It shows an allowlist for documentation, regional information and skills only. Check the allowlist under the server heading before any authenticated MCP session. It restricts the client and cannot replace IAM. The sample's `--skip-auth` permits unsigned documentation access when credentials are absent. Available credentials can still be used by the proxy. Keep AWS CLI, MCP and login files outside this repository.
 
-For a partial installation, use these independent checks with the actual named profile. Do not paste the results into chat. They avoid printing account identifiers.
-
-```powershell
-aws sts get-caller-identity --region ap-south-1 --profile railsaathi --query "length(Arn)" --output text
-aws agent-toolkit list-available-skills --region us-east-1 --profile railsaathi --query "skills[].name"
-```
+For a partial installation, use the [guarded checks](#recovering-developer-access). Do not paste credentials, login URLs or raw AWS responses into chat.
 
 If a check fails, see [AWS troubleshooting](https://raw.githubusercontent.com/aws/agent-toolkit-for-aws/refs/heads/main/setup-instructions/setup-troubleshooting.md). Stop at any permission request and review the exact action, resource and duration with the owner.
 
@@ -89,12 +85,12 @@ The relay is outside this project. Keep the browser on same-origin /api. Never p
 
 ## Deployment plan for approval · 19 December 2026
 
-This is the exact plan to approve. Nothing in this section has run yet.
+This proposed plan has not been executed. Recheck actual service eligibility and pricing before requesting approval.
 
 ### Preconditions (read-only, before any change)
 
 1. Complete the browser sign-in with an existing non-root identity using `aws login --profile railsaathi --region ap-south-1`, then verify the caller ARN does not end in `:root`. Sign out of any root session.
-2. Run the read-only checks in the connectivity section: STS, Bedrock model list, inference profiles and toolkit skill count. Also check service quotas (Lambda concurrent executions, API Gateway throttles), Free Plan service eligibility and the $100 credit balance and expiry in the AWS console. Record results without account identifiers in chat or commits.
+2. Run the read-only checks in the connectivity section: STS, Bedrock model list, inference profiles and toolkit skill count. Also check service quotas (Lambda concurrent executions, API Gateway throttles), Free Plan service eligibility and the actual credit balance and expiry in the AWS console. Record results without account identifiers in chat or commits.
 3. Confirm the identity has permission to create CloudFormation stacks, IAM roles and policies, Lambda functions, an API Gateway REST API, a DynamoDB table, an SNS topic, EventBridge Scheduler schedules, CloudWatch log groups and an S3 artifact bucket. Do not grant new permissions; stop if approval is needed.
 
 ### Stack to deploy

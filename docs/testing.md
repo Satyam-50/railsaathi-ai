@@ -1,5 +1,31 @@
 # Verification record · 19 December 2026
 
+## Release checks for Fog Mode
+
+[Actions run 50512477443](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50512477443) passed on code revision `b2bee49`. The AWS evidence in the prepared video is from the [earlier verified job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274). Both Docker runs produced the same seven results.
+
+| Scope | Result on 19 December 2026 |
+|---|---|
+| Windows CI | 58 backend tests and 29 launcher, setup and live-window tests passed. The local managed session passed 28 of the latter and skipped one Windows credential-store test. |
+| Frontend | ESLint, TypeScript and Next production export passed. The full and production npm audits each reported zero known vulnerabilities at check time. |
+| Real loopback HTTP | The launcher verified the homepage, health and simulation. One local sample took 46.9 ms for health plus simulation and 225.3 ms from navigation to first verdict. These observations are machine-specific. |
+| Chromium | The desktop and 360 px English and Hindi workflows passed, including overnight changes, keyboard input, dialog focus, manual delays, unknown margins, recovery, alert history, saved trips and provider failure. |
+| Provider fixture | The second Chromium suite used a synthetic provider behind real HTTP. It exercised two-train checks, conflict, recovery, one-hour pause and clearing a superseded assistant answer. No personal railway quota is needed. |
+| Weather | Open-Meteo returned a model time of 18:30 IST locally and 22:00 IST on the Windows runner. Both second calls used the cache. Weather is optional. |
+| AWS SAM | The [Docker job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50512477443/job/155859610314) validated and built the template, then invoked the local Lambda runtime for all seven events. The independent staged Python rehearsal also passed. No AWS sign-in was used for these checks. |
+| Security | The local API refused unexpected Host, Origin and Fetch Metadata headers. Reviewed source and publication paths for common credential patterns, private account references and generated outputs. |
+
+### Local accessibility check
+
+After the production export and Playwright Chromium installation, from the repository root run
+
+```sh
+npm install --prefix test-results/a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.11.0
+python -m tests.accessibility
+```
+
+The standalone scan reported **zero detected violations across ten states** using axe-core WCAG A and AA tags through 2.2. It covers the planner, comfortable and delayed journeys, outage, assistant dialog, entry form, night view, Hindi mobile day and night and Hindi mobile planner. It also checks horizontal overflow and keyboard focus restoration after Escape. The script is separate from the standard GitHub workflow. Automated checks cannot establish full WCAG conformance. Test with a screen reader and a physical phone before making broader claims.
+
 ## Current-run checks
 
 The single-run suite checks identifiers, start date, freshness at cache read time, service exceptions, missing delays, masked key handling and HTTP 401 diagnostics. The isolated browser test uses synthetic numbers and a short fake report to exercise **Track** and the separate connection workflow. See the commit's [Actions jobs](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) for results.
@@ -72,4 +98,4 @@ The backend suite covers cache timeouts, malformed and out-of-order updates, yea
 
 Live RailRadar lookups, a two-train connection, local HTTP response, monitoring worker and later alternatives were verified on 19 December 2026. No AWS identity, hosted resources, actual SMS/email delivery, Bedrock call, physical phone, screen reader or Lighthouse score has been verified yet. AWS CLI 2.44.3 is installed for the current user. Isolated SAM CLI 1.175.0 passed lint and build locally. Docker invocation was exercised on the GitHub runner. CI uses local SAM containers without cloud credentials. IAM enforcement and service quotas require separate authorized testing after a non-root AWS sign-in.
 
-The first desktop folder has an empty Git index protected by the managed environment. The optional `.\Connect-Local.ps1` checks for an empty main branch and expected origin, fetches main and sets the baseline without checking out or replacing local files. Run it once in regular PowerShell only for that original folder. A normal clone is already linked.
+The original managed desktop folder may display an older Git baseline. Use a separate fresh clone for a clean reproduction. Protect any local work before reconciling Git metadata.
