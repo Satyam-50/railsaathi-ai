@@ -6,6 +6,8 @@ import subprocess
 import time
 import sys
 from pathlib import Path
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +24,24 @@ def network(base):
         assert json.load(response)["margin"] == -15
     print(f"HTTP health + simulation {1000*(time.perf_counter()-started):.1f} ms",flush=True)
     print("HTTP GET health and POST simulation passed", flush=True)
+    target = urlsplit(base)
+    for headers, status in [
+        ({"Host": "other.invalid"}, 403),
+        ({"Origin": "null"}, 403),
+        ({"Origin": "http://localhost:9999"}, 403),
+        ({"Sec-Fetch-Site": "same-site"}, 403),
+        ({"Sec-Fetch-Site": "cross-site"}, 403),
+        ({"Origin": base, "Sec-Fetch-Site": "same-origin"}, 200),
+    ]:
+        conn = HTTPConnection(target.hostname, target.port, timeout=5)
+        try:
+            conn.request("GET", "/api/health", headers=headers)
+            result = conn.getresponse()
+            assert result.status == status, result.status
+            assert result.getheader("X-Frame-Options") == "DENY"
+        finally:
+            conn.close()
+    print("Loopback Host, Origin and Fetch Metadata checks passed", flush=True)
 
 
 def browser_test(base):
@@ -178,6 +198,7 @@ def browser_test(base):
             risk(expected)
         expect(metrics.nth(2)).to_have_text("-15 min")
         expect(loc("main .option").first).to_contain_text("20:30")
+        expect(loc(".status")).to_contain_text("20:30")
         capture("delay")
         sliders = lab.locator('input[type="range"]')
         sliders.first.press("ArrowRight")
@@ -204,9 +225,23 @@ def browser_test(base):
         risk("Uncertain")
         expect(loc("main .option")).to_have_count(0)
         expect(loc(".window")).to_have_class("window paused")
+        expect(metrics).to_have_text(["Unknown", "65 min", "Unknown"])
+        expect(loc(".notice")).not_to_contain_text("min")
+        expect(loc(".leg").first).to_contain_text("Scheduled")
+        expect(loc(".leg").first).to_contain_text("17:00")
         capture("outage")
+        click("Ask Saathi")
+        click("Next train?")
+        expect(dialog.locator("p[aria-live]")).to_contain_text("Refresh")
+        close()
         click("Restore feed")
         risk("High risk")
+        click("Alert history")
+        changes = dialog.locator("p")
+        expect(changes.first).to_contain_text("Uncertain → High risk")
+        expect(changes.nth(1)).to_contain_text("High risk → Uncertain")
+        expect(changes.nth(1)).not_to_contain_text("min")
+        close()
         for value,label in [("8","Reduced"),("24","Unreliable"),("-1","Missing"),("35","Stale")]:
             lab.locator("select").last.select_option(value)
             expect(loc("section[aria-busy] .freshness")).to_contain_text(label)

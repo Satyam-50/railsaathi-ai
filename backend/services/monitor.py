@@ -11,7 +11,7 @@ def transition(item, r, now):
     history = item["history"]
     if history and history[-1]["risk"] == status:
         return False
-    history.append(dict(time=now,risk=status,margin=r["margin"]))
+    history.append(dict(time=now, risk=status, margin=None if status == "Uncertain" else r["margin"]))
     item["history"] = history[-50:]
     return len(history)>1 and now-item["sent"].get(status,0)>=600
 

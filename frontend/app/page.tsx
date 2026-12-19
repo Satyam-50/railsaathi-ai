@@ -36,6 +36,12 @@ type Snapshot = {
   stamp: number;
   cached: boolean;
 };
+type RiskChange = {
+  time: string;
+  from: string;
+  to: string;
+  margin: number | null;
+};
 export default function Home() {
   const [p, set] = useState<Trip>(demo),
     [snapshot, show] = useState<Snapshot>(),
@@ -44,15 +50,14 @@ export default function Home() {
     [dark, theme] = useState(false),
     [hi, language] = useState(false);
   const [saved, save] = useState<Trip[]>([]),
-    [history, log] = useState<string[]>([]),
+    [history, log] = useState<RiskChange[]>([]),
     [alerts, subscribe] = useState(true);
   const [receipt, confirmSave] = useState("");
   const [answer, say] = useState(""),
     [tick, refresh] = useState(0);
   const requestId = useRef(0);
   const modal = useRef<HTMLDialogElement>(null),
-    previous = useRef(""),
-    last = useRef<Record<string, number>>({});
+    previous = useRef("");
   const feed = useRef<Trip | null>(null);
   const { t, word, station, date, min, ist } = locale(hi);
   useEffect(() => {
@@ -75,7 +80,6 @@ export default function Home() {
     warn("");
     confirmSave("");
     previous.current = "";
-    last.current = {};
     log([]);
     show(undefined);
     set({ ...next });
@@ -106,19 +110,31 @@ export default function Home() {
   useEffect(() => {
     if (planning || sim || paused || scheduled) return;
     const deadline = Date.now() + 3600000;
+    const frequency = p.mode === "Manual" ? 60000 : 300000;
+    let due = Date.now() + frequency;
+    let poll: ReturnType<typeof setTimeout>;
     const update = () => {
       if (document.hidden) return;
+      clearTimeout(poll);
+      if (Date.now() < due) {
+        poll = setTimeout(update, due - Date.now());
+        return;
+      }
       if (p.mode === "Live" && Date.now() >= deadline) {
         pause(true);
         show(undefined);
+        open((d) => d === "Assistant" ? "" : d);
         return;
       }
       refresh(n => n+1);
+      due = Date.now() + frequency;
+      if (p.mode === "Live") due = Math.min(due, deadline);
+      poll = setTimeout(update, Math.max(0, due - Date.now()));
     };
-    const poll = setInterval(update, p.mode === "Manual" ? 60000 : 300000);
+    poll = setTimeout(update, frequency);
     document.addEventListener("visibilitychange", update);
     return () => {
-      clearInterval(poll);
+      clearTimeout(poll);
       document.removeEventListener("visibilitychange", update);
     };
   }, [planning, sim, scheduled, paused, p]);
@@ -141,6 +157,9 @@ export default function Home() {
             throw Error("503");
           feed.current = result.latest;
         }
+        // A reply belongs to the previous set of estimates until it is recomputed.
+        requestId.current++;
+        say("");
         show({
           p,
           r: result,
@@ -151,33 +170,19 @@ export default function Home() {
             : result.latest?.stamp || p.stamp,
         });
         if (previous.current !== result.risk) {
-          const now = Date.now();
-          if (
-            !previous.current ||
-            previous.current === "Uncertain" ||
-            result.risk === "Comfortable" ||
-            now - (last.current[result.risk] || 0) > 30000
-          ) {
-            log((h) =>
-              [
-                new Date().toLocaleTimeString("en-GB", {
-                  timeZone: "Asia/Kolkata",
-                }) +
-                  " IST · " +
-                  result.risk +
-                  " · " +
-                  result.margin +
-                  " min",
-                ...h,
-              ].slice(0, 20),
-            );
-            last.current[result.risk] = now;
-          }
+          const entry = {
+            time: new Date().toLocaleTimeString("en-GB", {timeZone: "Asia/Kolkata"}),
+            from: previous.current,
+            to: result.risk,
+            margin: result.risk === "Uncertain" ? null : result.margin,
+          };
+          log((h) => [entry, ...h].slice(0, 20));
           previous.current = result.risk;
         }
       } catch (e) {
         if (active) {
           show(undefined);
+          open((d) => d === "Assistant" ? "" : d);
           warn((e as Error).message);
         }
       }
@@ -233,14 +238,15 @@ export default function Home() {
             ));
   const safe = r?.risk === "Comfortable",
     unknown = r?.risk === "Uncertain";
+  const next = r?.options[0];
   const action = scheduled
     ? t("Based on scheduled times only. Check both trains before travelling.", "केवल निर्धारित समय के आधार पर। यात्रा से पहले दोनों ट्रेनें जाँचें।")
     : r?.issue === "conflict"
     ? t("Conflicting railway updates. Confirm both times at the station.", "रेल अपडेट मेल नहीं खाते। दोनों समय की पुष्टि स्टेशन पर करें।")
     : unknown
     ? t(
-        "Refresh your estimates before relying on this transfer.",
-        "समय की फिर से जाँच करें।",
+        "Confirm both trains with station staff before changing platforms.",
+        "प्लेटफ़ॉर्म बदलने से पहले स्टेशन कर्मियों से दोनों ट्रेनों की पुष्टि करें।",
       )
     : safe
       ? t(
@@ -248,7 +254,10 @@ export default function Home() {
           station(p.via) + " में ट्रेन बदलने के लिए पर्याप्त समय है।",
         )
       : r && r.margin < 0
-        ? t(
+        ? next ? t(
+            "Check the " + clock(next.departure) + " departure on " + date(next.departure) + ". Confirm the platform and seats first.",
+            date(next.departure) + " को " + clock(next.departure) + " वाली ट्रेन देखें। पहले प्लेटफ़ॉर्म और सीट की पुष्टि करें।",
+          ) : t(
             "Check later services before changing your plans.",
             "अगली ट्रेनों की जाँच करें।",
           )
@@ -499,7 +508,10 @@ export default function Home() {
                   </div>
                   {!scheduled && r.quality !== "Fresh" && (
                     <p role="alert">
-                      {t(
+                      {unknown ? t(
+                        "Data quality · " + r.quality.toLowerCase() + ". Arrival and spare time are unknown.",
+                        "डेटा की स्थिति · " + word(r.quality) + "। आगमन और बचे समय की पुष्टि नहीं है।",
+                      ) : t(
                         "Data quality · " +
                           r.quality.toLowerCase() +
                           ". Times and margin are provisional. Verify with the station.",
@@ -521,9 +533,11 @@ export default function Home() {
                                 "Transfer margin",
                               ])[i]
                         }
-                        <strong>
-                          {i === 2 && n > 0 ? "+" : ""}
-                          {n} <span>{min}</span>
+                        <strong className={unknown && i !== 1 ? "withheld" : undefined}>
+                          {unknown && i !== 1 ? t("Unknown", "अज्ञात") : <>
+                            {i === 2 && n > 0 ? "+" : ""}
+                            {n} <span>{min}</span>
+                          </>}
                         </strong>
                       </div>
                     ))}
@@ -555,7 +569,7 @@ export default function Home() {
                     <Clock3 />
                     {t("Journey timeline", "यात्रा का समय")} · {ist}
                   </h2>
-                  {[r.arrival, r.departure].map((s, i) => (
+                  {(unknown ? [p.arrival, p.departure] : [r.arrival, r.departure]).map((s, i) => (
                     <div className="leg" key={s + i}>
                       <TrainFront />
                       <div>
@@ -576,7 +590,8 @@ export default function Home() {
                       <div>
                         <strong>{clock(s)}</strong>
                         <p>
-                          {i ? t("Departs", "प्रस्थान") : t("Arrives", "आगमन")}{" "}
+                          {unknown ? t("Scheduled", "निर्धारित") :
+                            i ? t("Departs", "प्रस्थान") : t("Arrives", "आगमन")}{" "}
                           · {date(s)}
                         </p>
                       </div>
@@ -639,8 +654,9 @@ export default function Home() {
             {alerts && history.length > 1 && (
               <button className="notice" onClick={() => open("Alerts")}>
                 <Bell />
-                {r ? word(r.risk) : t("Checking", "जाँच जारी")} · {r?.margin ?? "–"}{" "}
-                {min} · {t("History", "इतिहास")}
+                {paused ? t("Paused", "रुका हुआ") : error ? t("Update failed", "अपडेट विफल") :
+                  r ? word(r.risk) : t("Checking", "जाँच जारी")}
+                {r && !unknown && ` · ${r.margin} ${min}`} · {t("History", "इतिहास")}
               </button>
             )}
             <Weather p={p} risk={r} key={p.mode + p.via + p.source + p.dest} tick={tick} hi={hi} />
@@ -751,15 +767,9 @@ export default function Home() {
             {!history.length && <p>{t("No changes yet.", "अभी कोई बदलाव नहीं है।")}</p>}
             {history.map((h, i) => (
               <p key={i}>
-                {hi
-                  ? h
-                      .replace(
-                        /Comfortable|Tight|Critical|High risk|Uncertain/g,
-                        word,
-                      )
-                      .replace("IST", ist)
-                      .replace("min", min)
-                  : h}
+                  <small>{h.time} {ist}</small>{" "}
+                  {h.from && <>{word(h.from)} → </>}<strong>{word(h.to)}</strong>
+                  {h.margin !== null && ` · ${h.margin > 0 ? "+" : ""}${h.margin} ${min}`}
               </p>
             ))}
             <p>

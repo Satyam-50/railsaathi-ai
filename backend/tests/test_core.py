@@ -95,6 +95,15 @@ class Cases(unittest.TestCase):
     def test_boundaries(self):
         self.assertEqual(list(map(classify,[-1,0,4,5,19,20])),["High risk","Critical","Critical","Tight","Tight","Comfortable"])
 
+    def test_history_withholds_stale_margin_and_records_recovery(self):
+        item = dict(history=[], sent={})
+        transition(item, calc(delay=150), 1000)
+        self.assertTrue(transition(item, calc(delay=150, age=35), 1001))
+        self.assertIsNone(item["history"][-1]["margin"])
+        self.assertFalse(transition(item, calc(age=None), 1002))
+        self.assertTrue(transition(item, calc(delay=150), 1003))
+        self.assertEqual([row["margin"] for row in item["history"]], [-15, None, -15])
+
     def test_assistant(self):
         self.assertIn("50 min",call("/assistant/explain",dict(trip=BASE,q="Wheelchair transfer?"))["body"])
 

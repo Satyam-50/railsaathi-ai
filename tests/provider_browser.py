@@ -77,6 +77,9 @@ def exercise(page, url, source):
     status = page.locator(".status h3")
     expect(status).to_have_text("Comfortable")
     assert source.checks == 1
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.clock.fast_forward(1000)
+    assert source.checks == 1
     click("Pause monitoring")
     page.clock.fast_forward(310000)
     assert source.checks == 1
@@ -93,9 +96,15 @@ def exercise(page, url, source):
     source.stamp += 1
     poll()
     expect(status).to_have_text("High risk")
+    click("Ask Saathi")
+    click("Time remaining?")
+    expect(page.locator("dialog p[aria-live]")).to_contain_text("IST")
     source.delay = 0
     poll()
     expect(status).to_have_text("Uncertain")
+    expect(page.locator("dialog p[aria-live]")).to_be_empty()
+    page.keyboard.press("Escape")
+    expect(page.locator(".metrics strong").last).to_have_text("Unknown")
     expect(page.locator(".status")).to_contain_text("Conflicting")
     source.stamp += 1
     poll()

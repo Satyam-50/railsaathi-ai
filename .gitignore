@@ -45,3 +45,7 @@ samconfig.toml
 .mcp.json
 *.msi
 .aws-toolkit/
+.cloud-attachments/
+.freebuff/
+*.wav
+*.webm

@@ -24,6 +24,8 @@ class Server(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         super().end_headers()
 
     def list_directory(self, path):
@@ -50,7 +52,16 @@ class Server(SimpleHTTPRequestHandler):
 
     def api(self):
         path = urlsplit(self.path)
-        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+        # Only the local UI may spend provider quota or access private trip data.
+        port = self.server.server_port
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if port == 80:
+            hosts.update(("127.0.0.1", "localhost"))
+        host = self.headers.get("Host", "").lower()
+        origins = self.headers.get_all("Origin", [])
+        if (len(self.headers.get_all("Host", [])) != 1 or host not in hosts
+                or (origins and origins != ["http://" + host])
+                or self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site")):
             return self.send_error(403)
         if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length", [])) > 1:
             return self.send_error(400)

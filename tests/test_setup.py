@@ -1,5 +1,6 @@
 """Offline checks for the launcher and project setup. Never use real AWS credentials."""
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -37,7 +38,7 @@ class InMemoryHTTP:
                    f"Content-Length: {len(data)}\r\n\r\n").encode() + data
         self.input = io.BytesIO(message)
         self.output = io.BytesIO()
-        Server(self, ("127.0.0.1", 0), None)
+        Server(self, ("127.0.0.1", 0), SimpleNamespace(server_port=8080))
         self.input = io.BytesIO(self.output.getvalue())
         response = HTTPResponse(self)
         response.begin()
@@ -126,7 +127,8 @@ class ConnectionTests(unittest.TestCase):
                 aws_connection.connect(True)
             self.assertNotIn("arn:", log.getvalue())
             self.assertEqual(calls, ["login", "sts", "configure", "configure", "sts",
-                                     "bedrock", "bedrock", "service-quotas"])
+                                     "freetier", "lambda", "bedrock", "bedrock", "dynamodb",
+                                     "apigateway"] + ["service-quotas"] * 4)
             self.assertEqual(aws_connection.profile(home), self.user)
 
     @patch.object(aws_connection, "cli")
@@ -135,6 +137,84 @@ class ConnectionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 aws_connection.connect(True)
         cmd.assert_not_called()
+
+    def test_root_reference_never_reaches_even_diagnostics(self):
+        with patch.object(Path, "home", return_value=Path(".")), patch.dict(os.environ, {}, clear=True), \
+                patch.object(aws_connection, "profile", return_value=self.root), \
+                patch.object(aws_connection, "cli") as cmd:
+            with self.assertRaises(ValueError):
+                aws_connection.connect(diagnose=True)
+            cmd.assert_not_called()
+
+    def test_diagnostic_login_does_not_replace_developer_profile(self):
+        def invoke(env, *args, **kwargs):
+            if args[0] == "login":
+                with Path(env["AWS_CONFIG_FILE"]).open("a") as f:
+                    f.write("login_session=" + self.user + "\n")
+            elif args[0] == "sts":
+                return self.user
+            return "[]"
+        with patch.object(aws_connection, "profile", return_value=self.root), \
+                patch.object(aws_connection, "cli", side_effect=invoke) as cmd, \
+                redirect_stdout(io.StringIO()) as log:
+            aws_connection.connect(login=True, diagnose=True)
+        self.assertEqual([c.args[1] for c in cmd.call_args_list], ["login", "sts", "freetier", "cloudtrail"])
+        self.assertNotIn("arn:", log.getvalue())
+
+    def test_first_deployment_needs_four_free_reservations(self):
+        for available in (103, 104):
+            def read(env, label, *args, **kwargs):
+                return [150, available] if label == "Lambda" else None
+            with patch.object(aws_connection, "read", side_effect=read), redirect_stdout(io.StringIO()) as log:
+                aws_connection.inventory({})
+            self.assertEqual("Hold first deployment" in log.getvalue(), available < 104)
+
+    def test_read_only_region_and_partial_access(self):
+        def inspect(env, service, operation, *args, **kwargs):
+            self.assertEqual(kwargs["region"], "us-east-1" if service == "freetier" else "ap-south-1")
+            self.assertTrue(operation.startswith(("list-", "get-")))
+            if service == "freetier":
+                return json.dumps(dict(plan="FREE", state="NOT_STARTED", credit=dict(amount=17, unit="USD")))
+            if service == "lambda":
+                raise aws_connection.ReadDenied("sensitive upstream payload")
+            if service == "service-quotas":
+                return json.dumps([["L-ABCD1234", 10], ["sensitive upstream payload", 8]])
+            return "3"
+        with patch.object(aws_connection, "cli", side_effect=inspect), redirect_stdout(io.StringIO()) as log:
+            aws_connection.inventory({})
+        self.assertIn("Hold deployment", log.getvalue())
+        self.assertIn("USD 17.00", log.getvalue())
+        self.assertIn("read denied", log.getvalue())
+        self.assertIn("L-ABCD1234 10", log.getvalue())
+        self.assertIn("API Gateway REST APIs (first page) 3", log.getvalue())
+        self.assertNotIn("sensitive", log.getvalue())
+
+    def test_unavailable_credits_and_missing_history_are_not_inferred(self):
+        with patch.object(aws_connection, "cli", side_effect=['{"plan":"FREE","state":"ACTIVE"}', '[]']), \
+                redirect_stdout(io.StringIO()) as log:
+            aws_connection.account_plan({})
+            aws_connection.password_events({})
+        self.assertIn("credits unverified", log.getvalue())
+        self.assertIn("Cause unconfirmed", log.getvalue())
+        self.assertNotIn("USD", log.getvalue())
+
+    def test_developer_event_evidence_is_scoped_and_redacted(self):
+        for code, detail, expected in [
+                ("PasswordPolicyViolation", "", "password policy"),
+                ("AccessDenied", "explicit deny", "explicit deny"),
+                ("AccessDenied", "no identity-based policy allows", "no identity-based allow"),
+                ("AccessDenied", "", "source unconfirmed"),
+                ("Unexpected", "", "Cause unconfirmed")]:
+            row = dict(eventName="ChangePassword", eventSource="iam.amazonaws.com", errorCode=code,
+                       errorMessage=detail + " sensitive", userIdentity=dict(userName=aws_connection.DEVELOPER))
+            other = dict(row, userIdentity=dict(userName="unrelated"), errorCode="ignored")
+            response = json.dumps([json.dumps(other), json.dumps(row)])
+            with patch.object(aws_connection, "cli", return_value=response) as cmd, \
+                    redirect_stdout(io.StringIO()) as log:
+                aws_connection.password_events({})
+            self.assertEqual(cmd.call_args.kwargs["region"], "us-east-1")
+            self.assertIn(expected, log.getvalue())
+            self.assertNotIn("sensitive", log.getvalue())
 
 
 class ToolkitTests(unittest.TestCase):
