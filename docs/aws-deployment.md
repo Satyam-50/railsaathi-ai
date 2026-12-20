@@ -354,3 +354,11 @@ The repository policy changes describe the intended state. Check the live config
 4. If access is unavailable, leave rules active. Do not change the account plan or add Marketplace permissions. To disable inference clear only the model setting and revert the two grants. Restore the previous Lambda code if needed.
 
 [Ministral 3B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-mistral-ai-ministral-3b.html) runs in-region. At [Mumbai pricing](https://aws.amazon.com/bedrock/pricing/) of USD 0.12 per million input and output tokens, 1,000 calls averaging 150 total tokens cost about USD 0.018 for inference alone. The 12-token output limit is per call. Public requests can accumulate charges, including calls whose output is rejected.
+
+### Hosted verification on 20 December 2026
+
+Application runs release 2da0610 with the model setting above. Both runtime policy changes are in place. The temporary developer permission for function reads and updates was removed. RailRadar remained configured. The relay and frontend were unchanged.
+
+A minimal direct Converse request from the Application role returned `ValidationException: Operation not allowed`. The temporary diagnostic was removed and the release restored. English and Hindi demo answers showed rules with 165 minutes available, 30 required and 135 spare. The wheelchair scenario needed 50 minutes and left 115. These are simulated transfer calculations. No successful Bedrock inference was observed.
+
+Ask AWS Support to review Mumbai Bedrock access on the existing plan. Once resolved, follow step 3 above without redeploying or widening IAM permissions.

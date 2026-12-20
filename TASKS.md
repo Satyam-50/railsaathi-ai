@@ -176,4 +176,6 @@
 
 - [x] Reviewed both branch commits and passed 59 original backend tests. Added bilingual transfer guidance, a Mumbai-only model allowlist and scoped IAM policy changes.
 - [x] Verified 60 backend tests including mocked Converse success and failure, 23 setup tests, frontend lint, strict checks and static export. Public health confirmed RailRadar configured. Local browser acceptance encountered Windows socket error 10013. Check CI separately.
-- [ ] Apply approved IAM changes with authorized non-root access, update only Application, and verify genuine public inference. Developer session denied iam:GetRole.
+- [x] CI run 50590731268 passed. Applied owner-approved, model-scoped IAM permissions using the explicit IAM-only exception. Removed temporary Lambda read/update access after deploying release 2da0610 through the developer console.
+- [x] Confirmed six other environment variables unchanged and public railConfigured true. Verified public English and Hindi rules fallback for HWH.
+- [ ] Resolve AWS ValidationException (Operation not allowed) with AWS Support, then verify fresh public Bedrock answers in both languages.
