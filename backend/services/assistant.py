@@ -34,22 +34,59 @@ def explain(data, services=()):
     a,n,m = r["available"],r["needed"],r["margin"]
     facts = (f"{a} मिनट उपलब्ध हैं। {n} मिनट चाहिए। अंतर {m} मिनट है।" if hi else
              f"You have {a} min and need {n} min including the buffer. Margin {m} min.")
-    choices = (["समय की पुष्टि करें।","अगली ट्रेनें जाँचें।","प्लेटफ़ॉर्म जाँचें।"] if hi else
-               ["Confirm timings.","Check later trains.","Confirm your platform."])
-    index = 1 if m<0 else 2
-    source = "गणना" if hi else "Rules"
-    if os.getenv("BEDROCK_MODEL"):
-        try:
-            import boto3
-            from botocore.config import Config
-            prompt = f"{facts} Select one relevant advice index for this transfer from {choices}. Reply only 0, 1 or 2."
-            reply = boto3.client("bedrock-runtime", region_name="ap-south-1",
-                config=Config(connect_timeout=1, read_timeout=2, retries={"max_attempts": 0})).converse(modelId=os.environ["BEDROCK_MODEL"],
-                messages=[{"role":"user","content":[{"text":prompt}]}],
-                inferenceConfig={"maxTokens":5,"temperature":0})
-            choice = int(reply["output"]["message"]["content"][0]["text"])
-            if choice in (0,index):
-                index,source = choice,"Bedrock"
-        except Exception:
-            pass
-    return dict(answer=f"{scope} · {j['via']} · {facts} {choices[index]} · {source}")
+    # Only approved advice can reach the UI. The model never supplies journey facts.
+    reason = (
+        ("बदलने के लिए समय कम है।", "The transfer needs more time than you have.") if m < 0 else
+        ("अतिरिक्त समय नहीं है।", "There is no spare time.") if m == 0 else
+        ("ज़रूरी समय के बाद भी कुछ समय बचता है।", "The estimate leaves some spare time.")
+    )[0 if hi else 1]
+    actions = {
+        "CHECK": ("दोनों ट्रेनों का समय फिर जाँचें।", "Recheck both train timings."),
+        "PLATFORM": ("प्लेटफ़ॉर्म और वहाँ तक का रास्ता जाँचें।", "Check the platform and walking route."),
+    }
+    default = "PLATFORM"
+    if m < 0:
+        default = "LATER"
+        actions.pop("PLATFORM")
+        actions["LATER"] = ("बाद की ट्रेनें और सीट की उपलब्धता जाँचें।",
+                            "Check later departures and seat availability.")
+    wheelchair = j.get("pace") == "Wheelchair"
+    if wheelchair:
+        actions.pop("PLATFORM", None)
+        actions["ACCESS"] = ("स्टेशन पर व्हीलचेयर सहायता और लिफ़्ट की पुष्टि करें।",
+                             "Confirm wheelchair assistance and lift access with station staff.")
+        if m >= 0:
+            default = "ACCESS"
+    model = os.getenv("BEDROCK_MODEL")
+    selected = _advice(model, a, n, m, wheelchair, actions) if model else None
+    source = "Bedrock" if selected else ("गणना" if hi else "Rules")
+    tip = actions[selected or default][0 if hi else 1]
+    return dict(answer=f"{scope} · {j['via']} · {facts} {reason} {tip} · {source}",
+                source="bedrock" if selected else "rules")
+
+
+def _advice(model, available, needed, margin, wheelchair, actions):
+    try:
+        import boto3
+        from botocore.config import Config
+        options = "\n".join(f"{key}: {pair[1]}" for key, pair in actions.items())
+        prompt = (
+            f"Rail transfer in minutes: available {available}, required {needed}, margin {margin}. "
+            f"Accessible route needed: {wheelchair}. Choose the most useful next action. "
+            f"Return only its uppercase key.\n{options}"
+        )
+        client = boto3.client("bedrock-runtime", region_name="ap-south-1",
+                              config=Config(connect_timeout=1, read_timeout=2, retries={"max_attempts": 0}))
+        reply = client.converse(modelId=model,
+                                messages=[{"role": "user", "content": [{"text": prompt}]}],
+                                inferenceConfig={"maxTokens": 12, "temperature": 0})
+        blocks = reply["output"]["message"]["content"]
+        if len(blocks) == 1 and reply.get("stopReason") == "end_turn":
+            key = blocks[0]["text"].strip()
+            if key in actions:
+                return key
+    except Exception:
+        # Never log prompts, provider messages or request identifiers.
+        import logging
+        logging.getLogger(__name__).warning("Bedrock advice unavailable, using rules")
+    return None
