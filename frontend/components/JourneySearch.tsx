@@ -10,6 +10,21 @@ type Index = { railradar: boolean; trains: Train[]; sources: string[]; edition: 
 type Field = "first" | "second" | "source" | "dest";
 type Match = { code: string; name: string };
 const initial = { source: "BBS", dest: "PNBE", first: "", second: "" };
+const suggestions = new Map<string, { expires: number; matches: Promise<Match[]> }>();
+
+function trainMatches(query: string) {
+  const cached = suggestions.get(query);
+  if (cached && cached.expires > Date.now()) return cached.matches;
+  if (suggestions.size >= 30) suggestions.delete(suggestions.keys().next().value!);
+  const matches = api<{trains: Train[]}>("/trains/search" + query)
+    .then(data => data.trains.map(row => ({ code: row.number, name: row.name })))
+    .catch(error => {
+      if (suggestions.get(query)?.matches === matches) suggestions.delete(query);
+      throw error;
+    });
+  suggestions.set(query, { expires: Date.now() + 60000, matches });
+  return matches;
+}
 
 function Lookup({ label, hi, train, value, update }: {
   label: string; hi: boolean; train: boolean; value: string; update: (s:string) => void;
@@ -18,44 +33,81 @@ function Lookup({ label, hi, train, value, update }: {
   const [hits, setHits] = useState<Match[]>();
   const [error, warn] = useState(false);
   const [busy, wait] = useState(false);
-  async function search() {
+  const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const version = useRef(0);
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    version.current++;
+  }, []);
+  function dismiss() {
+    window.clearTimeout(timer.current);
+    version.current++;
+    wait(false);
+    setHits(undefined);
+    warn(false);
+  }
+  async function search(text: string) {
+    window.clearTimeout(timer.current);
+    const id = ++version.current;
     wait(true);
     warn(false);
     setHits(undefined);
-    const query = "?q=" + encodeURIComponent(value.trim()) + "&lang=" + (hi ? "hi" : "en");
+    const query = "?q=" + encodeURIComponent(text.trim()) + "&lang=" + (hi ? "hi" : "en");
     try {
-      if (train) {
-        const data = await api<{trains: Train[]}>("/trains/search" + query);
-        setHits(data.trains.map(row => ({ code: row.number, name: row.name })));
-      } else {
-        setHits((await api<{stations: Match[]}>("/stations/search" + query)).stations);
-      }
+      const rows = train ? await trainMatches(query)
+        : (await api<{stations: Match[]}>("/stations/search" + query)).stations;
+      if (version.current === id) setHits(rows);
     } catch {
-      warn(true);
+      if (version.current === id) warn(true);
     } finally {
-      wait(false);
+      if (version.current === id) wait(false);
     }
   }
-  return <div>
+  return <div className="lookupField"
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) dismiss(); }}
+    onKeyDown={e => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        dismiss();
+        input.current?.focus();
+      }
+      if (!hits?.length || !["ArrowDown","ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
+      const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(".match"));
+      const index = items.findIndex(item => item === e.target);
+      const next = index + (e.key === "ArrowDown" ? 1 : -1);
+      if (next < 0) input.current?.focus();
+      else items[Math.min(next, items.length - 1)]?.focus();
+    }}>
     <div className="lookup">
       <label>{label}
-        <input value={value} type="search" maxLength={40} disabled={busy} required
+        <input ref={input} value={value} type="search" maxLength={40} autoComplete="off" required
           placeholder={train ? t("Name or number", "नाम या नंबर") : t("Name or code", "नाम या कोड")}
           onKeyDown={e => {
             if (e.key === "Enter") {
               e.preventDefault();
-              if (value.trim().length >= 2) void search();
+              if (value.trim().length >= 2 && !busy) void search(value);
             }
           }}
-          onChange={e => { setHits(undefined); warn(false); update(e.target.value); }} />
+          onChange={e => {
+            const text = e.target.value;
+            dismiss();
+            update(text);
+            if (train && text.trim().length >= 2)
+              timer.current = window.setTimeout(() => void search(text), 350);
+          }} />
       </label>
       <button type="button" aria-label={t("Look up ", "खोजें · ") + label}
-        disabled={busy || value.trim().length < 2} onClick={search}>{busy ? "…" : <Search/>}</button>
+        disabled={value.trim().length < 2} onClick={() => { input.current?.focus(); if (!busy) void search(value); }}>{busy ? "…" : <Search/>}</button>
     </div>
     {error && <small role="alert">{t("Lookup failed. Check access or quota.", "खोज विफल। कुंजी और सीमा जाँचें।")}</small>}
     {hits?.length === 0 && <small role="status">{t("No matches", "नहीं मिला")}</small>}
-    {hits?.map(m => <button key={m.code} type="button" className="match"
-      onClick={() => { update(m.code); setHits(undefined); }}>{m.code} · {m.name}</button>)}
+    {!!hits?.length && <div className="lookupResults" aria-live="polite">
+      {hits.map(m => <button key={m.code} type="button" className="match"
+        onMouseDown={e => e.preventDefault()}
+        onClick={() => { dismiss(); update(m.code); input.current?.focus(); }}>{m.code} · {m.name}</button>)}
+    </div>}
   </div>;
 }
 
@@ -154,7 +206,7 @@ export function JourneySearch({ hi, choose, manual }: {
               <option value="railradar">RailRadar</option><option value="tag">TAG {index.edition}</option>
             </select>
           </label>}
-          <p>{remote ? t("Enter station codes and train numbers, or search by name with the magnifier.", "स्टेशन कोड और ट्रेन नंबर भरें या नाम लिखकर खोज बटन दबाएँ।")
+          <p>{remote ? t("Use the magnifier for stations. Type 2 letters or digits for train suggestions.", "स्टेशन के लिए खोज बटन दबाएँ। ट्रेन के सुझाव के लिए 2 अक्षर या अंक लिखें।")
             : t("Selected stops from Indian Railways’ 2026 timetable. Leave the train fields blank to see all pairs.", "भारतीय रेल की 2026 समय सारणी के चुनिंदा स्टेशन। सभी जोड़ों के लिए ट्रेन के खाने खाली रखें।")}</p>
           <div className="searchFields">
             {(["source","dest","first","second"] as const).map(k => {

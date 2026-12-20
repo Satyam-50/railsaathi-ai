@@ -183,3 +183,6 @@
 ## Submission navigation · 20 December 2026
 
 - [x] Added a bilingual return button, browser history handling and navigation regression tests. Local frontend lint, type check, export and 60 backend tests passed. Codex assisted with navigation, tests and submission documentation.
+
+## Train suggestions
+- [x] Added two-character train autocomplete to both RailRadar train fields with a 350 ms delay, a shared one-minute cache and keyboard selection. Codex assisted with the UI and provider fixture tests. Local lint, type checking, export and 60 backend tests passed.
