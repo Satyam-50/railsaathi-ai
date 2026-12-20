@@ -78,6 +78,59 @@ export default function Home() {
     url.searchParams.delete("demo");
     window.history.replaceState({ railDemo: false }, "", url);
   }
+  const [desktop, setDesktop] = useState("off");
+  const enabled = useRef(false);
+  const currentNotice = useRef<Notification | null>(null);
+  const unavailable = useRef(false);
+
+  function stopDesktop(reason: string) {
+    enabled.current = false;
+    currentNotice.current?.close();
+    currentNotice.current = null;
+    setDesktop(reason);
+  }
+
+  function sendNotice(title: string, body: string) {
+    try {
+      const notice = new Notification(title, { body, lang: hi ? "hi" : "en" });
+      const old = currentNotice.current;
+      currentNotice.current = notice;
+      old?.close();
+      notice.onclick = () => { window.focus(); notice.close(); };
+      notice.onerror = () => {
+        if (currentNotice.current === notice) stopDesktop("failed");
+      };
+    } catch {
+      stopDesktop("failed");
+    }
+  }
+
+  async function toggleDesktop() {
+    if (enabled.current) return stopDesktop("off");
+    if (!window.isSecureContext || !("Notification" in window)) return stopDesktop("failed");
+    setDesktop("pending");
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") return stopDesktop("blocked");
+      enabled.current = true;
+      setDesktop("on");
+      sendNotice("RailSaathi", t("Desktop alerts enabled for this tab.", "इस टैब के लिए डेस्कटॉप सूचनाएँ चालू हैं।"));
+    } catch {
+      stopDesktop("failed");
+    }
+  }
+
+  const notifyRisk = useEffectEvent((risk: string, margin: number | null) => {
+    if (!enabled.current || scheduled) return;
+    const title = "RailSaathi · " + (sim ? t("Demo", "डेमो") : word(p.mode));
+    const body = risk === "Uncertain" || margin === null
+      ? t("Updates unreliable. Check both trains before changing platforms.", "अपडेट भरोसेमंद नहीं हैं। प्लेटफ़ॉर्म बदलने से पहले दोनों ट्रेनें जाँचें।")
+      : word(risk) + " · " + (margin < 0
+        ? t(`${-margin} min short. Check later trains.`, `${-margin} मिनट कम हैं। अगली ट्रेनें देखें।`)
+        : t(`${margin} min spare after transfer.`, `ट्रेन बदलने के बाद ${margin} मिनट बचेंगे।`));
+    sendNotice(title, body);
+  });
+  useEffect(() => () => { currentNotice.current?.close(); }, []);
   function returnToPlanner() {
     window.scrollTo(0, 0);
     plan(true); show(undefined); open(""); log([]); warn("");
@@ -100,6 +153,7 @@ export default function Home() {
     feed.current = null;
     warn("");
     confirmSave("");
+    unavailable.current = false;
     previous.current = "";
     log([]);
     show(undefined);
@@ -147,7 +201,7 @@ export default function Home() {
     let due = Date.now() + frequency;
     let poll: ReturnType<typeof setTimeout>;
     const update = () => {
-      if (document.hidden) return;
+      if (document.hidden && !(p.mode === "Live" && enabled.current && Notification.permission === "granted")) return;
       clearTimeout(poll);
       if (Date.now() < due) {
         poll = setTimeout(update, due - Date.now());
@@ -202,6 +256,11 @@ export default function Home() {
             ? Date.now() - (p.age || 0) * 60000
             : result.latest?.stamp || p.stamp,
         });
+        if (unavailable.current || (previous.current !== result.risk &&
+            (previous.current || result.risk !== "Comfortable"))) {
+          notifyRisk(result.risk, result.margin);
+        }
+        unavailable.current = false;
         if (previous.current !== result.risk) {
           const entry = {
             time: new Date().toLocaleTimeString("en-GB", {timeZone: "Asia/Kolkata"}),
@@ -214,6 +273,10 @@ export default function Home() {
         }
       } catch (e) {
         if (active) {
+          if (p.mode === "Live" && !unavailable.current) {
+            unavailable.current = true;
+            notifyRisk("Uncertain", null);
+          }
           show(undefined);
           open((d) => d === "Assistant" ? "" : d);
           warn((e as Error).message);
@@ -667,7 +730,7 @@ export default function Home() {
                 </h2>
                 <p>
                   {p.catalog && <strong>{p.catalog === "tag" ? "Indian Railways · TAG 2026" : "RailRadar"}<br/></strong>}
-                  {p.mode === "Live" ? t("Both trains need current updates. Checks run every 5 minutes while visible for one hour.", "दोनों ट्रेनों के ताज़ा अपडेट ज़रूरी हैं। खुले पेज पर एक घंटे तक हर 5 मिनट में जाँच होती है।")
+                  {p.mode === "Live" ? t("Both trains need current updates. Checks run every 5 minutes for one hour. Keep visible or enable desktop alerts.", "दोनों ट्रेनों के ताज़ा अपडेट ज़रूरी हैं। एक घंटे तक हर 5 मिनट में जाँच होगी। पेज सामने रखें या डेस्कटॉप सूचनाएँ चालू करें।")
                     : t("Check both trains on NTES and enter the latest delays. Seat availability is unknown.", "NTES पर दोनों ट्रेनें जाँचकर देरी भरें। सीट की जानकारी उपलब्ध नहीं है।")}
                   {" "}<a href="https://enquiry.indianrail.gov.in/ntes/" target="_blank" rel="noreferrer">NTES ↗</a>
                 </p>
@@ -803,6 +866,16 @@ export default function Home() {
                 "पेज खुला रहने पर बदलाव दिखाएँ",
               )}
             </label>
+            <button type="button" disabled={desktop === "pending"} onClick={toggleDesktop}>
+              {desktop === "on" ? t("Turn off desktop alerts", "डेस्कटॉप सूचनाएँ बंद करें")
+                : t("Enable desktop alerts", "डेस्कटॉप सूचनाएँ चालू करें")}
+            </button>
+            <p role="status">
+              {desktop === "blocked" ? t("Permission not granted. Check browser site settings.", "अनुमति नहीं मिली। ब्राउज़र की साइट सेटिंग देखें।")
+                : desktop === "failed" ? t("Desktop alerts unavailable. Use in-app alerts.", "डेस्कटॉप सूचनाएँ उपलब्ध नहीं हैं। ऐप की सूचनाएँ देखें।")
+                : t("Keep this tab open. Live checks run every 5 minutes for up to an hour and may be delayed in background tabs. Timetable mode has no alerts.",
+                    "यह टैब खुला रखें। लाइव जाँच एक घंटे तक हर 5 मिनट में होती है। बैकग्राउंड में देर हो सकती है। समय सारणी में सूचनाएँ नहीं आतीं।")}
+            </p>
             {!history.length && <p>{t("No changes yet.", "अभी कोई बदलाव नहीं है।")}</p>}
             {history.map((h, i) => (
               <p key={i}>
