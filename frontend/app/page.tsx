@@ -870,12 +870,12 @@ export default function Home() {
               {desktop === "on" ? t("Turn off desktop alerts", "डेस्कटॉप सूचनाएँ बंद करें")
                 : t("Enable desktop alerts", "डेस्कटॉप सूचनाएँ चालू करें")}
             </button>
-            <p role="status">
+            <div role="status">
               {desktop === "blocked" ? t("Permission not granted. Check browser site settings.", "अनुमति नहीं मिली। ब्राउज़र की साइट सेटिंग देखें।")
                 : desktop === "failed" ? t("Desktop alerts unavailable. Use in-app alerts.", "डेस्कटॉप सूचनाएँ उपलब्ध नहीं हैं। ऐप की सूचनाएँ देखें।")
                 : t("Keep this tab open. Live checks run every 5 minutes for up to an hour and may be delayed in background tabs. Timetable mode has no alerts.",
                     "यह टैब खुला रखें। लाइव जाँच एक घंटे तक हर 5 मिनट में होती है। बैकग्राउंड में देर हो सकती है। समय सारणी में सूचनाएँ नहीं आतीं।")}
-            </p>
+            </div>
             {!history.length && <p>{t("No changes yet.", "अभी कोई बदलाव नहीं है।")}</p>}
             {history.map((h, i) => (
               <p key={i}>
