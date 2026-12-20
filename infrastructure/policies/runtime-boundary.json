@@ -34,6 +34,17 @@
       "Effect": "Allow",
       "Action": "lambda:InvokeFunction",
       "Resource": "arn:aws:lambda:ap-south-1:687350478026:function:railsaathi-demo-Monitor"
+    },
+    {
+      "Sid": "AskSaathiMumbaiOnly",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:ap-south-1::foundation-model/mistral.ministral-3-3b-instruct",
+      "Condition": {
+        "ArnEquals": {
+          "aws:PrincipalArn": "arn:aws:iam::687350478026:role/railsaathi-demo-ApplicationRole"
+        }
+      }
     }
   ]
 }

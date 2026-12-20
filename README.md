@@ -159,3 +159,9 @@ For a direct staged handler check without Docker, run `python infrastructure/smo
 - Current conditions are model data near the selected station from [Open-Meteo](https://open-meteo.com/). They do not forecast the passenger's chosen journey date.
 - The AWS Mumbai backend, public frontend and hosted RailRadar lookup are deployed. Real email delivery and Bedrock calls are not enabled. Saved journeys and owner alerts are blocked on the public relay. The monitoring design targets a small private demo. See the [security review](docs/security.md) for the remaining production limits.
 - OpenAI ChatGPT, Codex and Freebuff assisted with implementation, translation, visuals, tests and documentation. See [AI usage disclosure](docs/ai-usage.md) and [license](LICENSE).
+
+## Ask Saathi in English and Hindi
+
+Choose **Why this risk?** or **Wheelchair transfer?** for a transfer explanation. The app calculates the time you have, the time you need and the difference. With the Mumbai model enabled, Amazon Bedrock can choose one next step from a short list. Only validated choices display a Bedrock label. The default is local rules.
+
+**Time remaining?** uses the calculated arrival deadline in IST. **Next train?** checks the supplied services. A timetable entry never confirms a seat. Missing or stale updates suppress the verdict. See [activation and verification](docs/aws-deployment.md#ask-saathi-activation).

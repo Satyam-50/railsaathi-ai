@@ -77,3 +77,11 @@ The disabled-by-default monitor scans in pages of 20. It skips expired and inact
 The API and monitor have separate warm caches. Monitor snapshots survive cold starts in DynamoDB. A manual plan or a browser bookmark never activates scheduled polling by itself. The rule-based assistant works offline. The optional model can choose only a predefined action.
 
 See the [Mumbai plan and rollback](aws-deployment.md), [data contracts](data-sources.md), [risk model](methodology.md) and [local SAM demonstration](demo.md).
+
+## How Ask Saathi answers
+
+The existing public relay forwards `POST /api/assistant/explain` to Application. The handler resolves the journey and its services. The assistant calls the same pure risk engine as the dashboard, using wheelchair pace for that scenario only. Stale or missing observations stop the advice path. Cutoff and alternative lookups stay deterministic.
+
+For risk and accessibility questions a single Mumbai Bedrock Converse request contains integer transfer minutes, whether an accessible route is needed and eligible action descriptions. It omits names, station codes, train numbers, timestamps, provider payloads and passenger text. The model sees the accessibility flag, so this is still travel context.
+
+Only one complete, allowed action key is accepted. The server renders both languages and all numbers. It returns `source=bedrock` and the model ID only after accepting that key. Timeout, denied access, a disabled model or unexpected output returns `source=rules`. No retry is made. No model output enters the risk engine or the service list.

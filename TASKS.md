@@ -171,3 +171,9 @@
 - [x] Enable live RailRadar on the hosted Application Lambda with owner authorization: set `RAIL_PROVIDER=railradar` and add the server-side `RAILRADAR_API_KEY` environment variable through the AWS Console; Lambda encrypts environment variables at rest. No frontend, Worker or browser secret is present.
 - [x] Verify live data through the public site: `/api/health` `200` `railConfigured: true`, `/api/planner` `railradar: true`, station search `TATA`, train search `12301` Rajdhani, and train status `12301` live `running` with delay `2` min.
 - [x] Update README, deployment record and this checklist with the hosted live-provider configuration and verification.
+
+## Ask Saathi integration — 20 December 2026
+
+- [x] Reviewed both branch commits and passed 59 original backend tests. Added bilingual transfer guidance, a Mumbai-only model allowlist and scoped IAM policy changes.
+- [x] Verified 60 backend tests including mocked Converse success and failure, 23 setup tests, frontend lint, strict checks and static export. Public health confirmed RailRadar configured. Local browser acceptance encountered Windows socket error 10013. Check CI separately.
+- [ ] Apply approved IAM changes with authorized non-root access, update only Application, and verify genuine public inference. Developer session denied iam:GetRole.

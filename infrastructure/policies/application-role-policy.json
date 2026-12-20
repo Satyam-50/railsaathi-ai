@@ -18,6 +18,12 @@
         "dynamodb:PutItem"
       ],
       "Resource": "arn:aws:dynamodb:ap-south-1:687350478026:table/railsaathi-demo-journeys"
+    },
+    {
+      "Sid": "AskSaathiMumbaiOnly",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:ap-south-1::foundation-model/mistral.ministral-3-3b-instruct"
     }
   ]
 }
