@@ -179,3 +179,7 @@
 - [x] CI run 50590731268 passed. Applied owner-approved, model-scoped IAM permissions using the explicit IAM-only exception. Removed temporary Lambda read/update access after deploying release 2da0610 through the developer console.
 - [x] Confirmed six other environment variables unchanged and public railConfigured true. Verified public English and Hindi rules fallback for HWH.
 - [ ] Resolve AWS ValidationException (Operation not allowed) with AWS Support, then verify fresh public Bedrock answers in both languages.
+
+## Submission navigation · 20 December 2026
+
+- [x] Added a bilingual return button, browser history handling and navigation regression tests. Local frontend lint, type check, export and 60 backend tests passed. Codex assisted with navigation, tests and submission documentation.

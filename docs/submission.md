@@ -10,7 +10,7 @@ I built RailSaathi AI to answer that question in English and Hindi. It matches t
 
 The app records changes in risk. Missing, stale or conflicting updates suspend the verdict and later recommendations. A fresh observation triggers a new calculation. The video shows a published timetable, a manual delay and a separate simulation so anyone can reproduce the same disruption.
 
-I used AWS SAM CLI to build and invoke the Python Lambda locally in Docker. Seven events exercise the same handler as the local app, including signal loss, recovery and a real timetable connection. I did not deploy a cloud stack.
+I used AWS SAM CLI to build and invoke the Python Lambda locally in Docker. Seven events exercise the same handler as the local app, including signal loss, recovery and a real timetable connection. The public application uses an AWS Lambda relay, IAM-protected API Gateway and a Python Lambda in Mumbai. Live RailRadar lookup is separate from the reproducible simulation. Ask Saathi uses the rules fallback because Bedrock rejected inference.
 
 I used OpenAI ChatGPT, Codex and Freebuff for development, design review, translation, testing and documentation. The prepared video uses synthetic English narration.
 
@@ -22,7 +22,7 @@ I used OpenAI ChatGPT, Codex and Freebuff for development, design review, transl
 
 Two trains. A delayed arrival. A platform change that takes longer than expected. Follow a passenger through Howrah and see how RailSaathi handles a connection at risk, finds a later service and stops giving advice when updates go silent.
 
-The video uses a selected Indian Railways 2026 timetable, a manually entered delay and an explicitly simulated disruption. AWS SAM CLI runs the shared Python Lambda locally in Docker on a GitHub Actions runner. The final sequence shows an excerpt of that job. No hosted AWS services or ticket availability are claimed. This cut uses synthetic English narration.
+The video uses a selected Indian Railways 2026 timetable, a manually entered delay and an explicitly simulated disruption. AWS SAM CLI runs the shared Python Lambda locally in Docker on a GitHub Actions runner. The final sequence shows an excerpt of that job. The recording shows local SAM execution. The public app also runs on AWS Lambda. Check seats separately. This cut uses synthetic English narration.
 
 - 00:00 Would you risk a 15-minute change?
 - 00:13 Find the interchange and latest arrival
@@ -45,17 +45,8 @@ The video uses a selected Indian Railways 2026 timetable, a manually entered del
 | Execution | A published train pair, overnight alternative, assistance change, stale warning and restored service all run in the local app. See [tests](testing.md). |
 | Demo video | The [timed recording guide](demo.md) follows the passenger’s decision and closes with the SAM results in under three minutes. |
 
-## Local entry and fallback
+## Offline fallback
 
 The [official event brief](https://www.wemakedevs.org/aws/winter) explicitly lists SAM CLI under AWS open-source options and treats local and cloud builds equally. The [rules](https://www.wemakedevs.org/aws/winter/rules) require visible AWS use in the video. Agent Toolkit assisted development. The brief gives no explicit assurance that installing or using that toolkit alone qualifies. The working SAM invocation sequence is the AWS evidence for this entry.
 
 If cloud access is unavailable, keep this exact local version. The timetable, manual delay, disruption, Hindi and recorded SAM output require no account sign-in. With no railway key or provider connection, skip live footage. A previous RailRadar observation cannot establish a current departure. No Bedrock responses, hosted monitoring or SNS delivery are claimed.
-
-## Final checks for the entrant
-
-1. Confirm WeMakeDevs tour registration and Winter Hacks check-in. Confirm the work began during the event, credit dependencies and check licences. The earliest commit in this repository is on 17 December 2026 after the 08:00 IST opening. Only the entrant can attest to when work began.
-2. Student verification on AWS Builder Center is mandatory for the event and can be completed before or after submission. The separate Amazon fast-track provision for 2027 and 2028 students has an earlier verification condition. Review section 06 of the rules. Eligibility is determined by the organisers.
-3. Review the narration, dates, attribution and personal details. If replacing the guide voice, update the narration disclosure. Upload a cut **under three minutes** to YouTube as public or unlisted. Play the link in a signed-out browser. Test the public repository link too.
-4. Submit the repository, video URL and short writeup once through the event form. The event page lists **Sunday 20 December 2026, midnight IST**. Check the countdown on the form and submit early. Save the receipt. This repository does not submit an entry.
-
-After submission, validate walking assumptions with passengers and station staff, test on physical devices with assistive technology and design individual alert consent and reliable delivery before any hosted pilot.

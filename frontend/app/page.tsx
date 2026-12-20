@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useEffectEvent, useState, useRef } from "react";
 import {
   TrainFront,
   Bookmark,
@@ -8,6 +8,7 @@ import {
   Sun,
   Bell,
   ArrowRight,
+  ArrowLeft,
   CalendarDays,
   ShieldCheck,
   TriangleAlert,
@@ -72,7 +73,27 @@ export default function Home() {
   const sim = p.mode === "Simulation";
   const scheduled = p.mode === "Timetable";
   const r = snapshot?.r;
+  function clearDemoUrl() {
+    const url = new URL(location.href);
+    url.searchParams.delete("demo");
+    window.history.replaceState({ railDemo: false }, "", url);
+  }
+  function returnToPlanner() {
+    window.scrollTo(0, 0);
+    plan(true); show(undefined); open(""); log([]); warn("");
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true }));
+  }
   function change(next: Trip) {
+    if (next.mode === "Simulation" && (planning || !sim)) {
+      const url = new URL(location.href);
+      url.searchParams.set("demo", "1");
+      window.history.pushState({ railDemo: true }, "", url);
+    } else if (next.mode !== "Simulation" && sim && !planning) {
+      clearDemoUrl();
+    }
+    loadTrip(next);
+  }
+  function loadTrip(next: Trip) {
     plan(false);
     forceManual(false);
     pause(false);
@@ -91,9 +112,18 @@ export default function Home() {
     if (dialog) modal.current?.showModal();
     else modal.current?.close();
   }, [dialog]);
+  const syncDemo = useEffectEvent(() => {
+    if (new URLSearchParams(location.search).has("demo")) {
+      loadTrip(demo());
+    } else if (!planning && sim) {
+      returnToPlanner();
+    }
+  });
   useEffect(() => {
+    const onPop = () => syncDemo();
+    window.addEventListener("popstate", onPop);
     const timer = setTimeout(() => {
-      if (new URLSearchParams(location.search).has("demo")) plan(false);
+      syncDemo();
       try {
         const entries: unknown = JSON.parse(localStorage.getItem("trips") || "[]");
         if (Array.isArray(entries)) save(entries.filter((s) =>
@@ -105,7 +135,10 @@ export default function Home() {
         warn("Browser storage unavailable");
       }
     });
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", onPop);
+    };
   }, []);
   useEffect(() => {
     if (planning || sim || paused || scheduled) return;
@@ -274,9 +307,12 @@ export default function Home() {
     "How it works",
   ];
   function goHome() {
-    window.scrollTo(0, 0);
-    window.history.replaceState(null, "", location.pathname);
-    plan(true); show(undefined); open(""); log([]); warn("");
+    if (sim && window.history.state?.railDemo) {
+      window.history.back();
+      return;
+    }
+    clearDemoUrl();
+    returnToPlanner();
   }
   function navigate(m: string) {
     if (planning && m === "Simulator") return change(demo());
@@ -422,7 +458,10 @@ export default function Home() {
             </span>
           </div>
           <div className="actions">
-            <button onClick={goHome}><TrainFront/>{t("Find trains","ट्रेन खोजें")}</button>
+            <button type="button" onClick={goHome}>
+              {sim ? <ArrowLeft aria-hidden="true" /> : <TrainFront aria-hidden="true" />}
+              {sim ? t("Back to planner", "योजना पर वापस जाएँ") : t("Find trains","ट्रेन खोजें")}
+            </button>
             <button
               className="primary"
               onClick={() => {

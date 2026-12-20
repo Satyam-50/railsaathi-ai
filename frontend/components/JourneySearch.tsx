@@ -134,7 +134,7 @@ export function JourneySearch({ hi, choose, manual }: {
   return <>
     <div className="hero searchHero">
       <div className="tag"><CalendarDays/>{t("Timetable planner", "समय सारणी से योजना")}</div>
-      <h1>{t("Plan a train connection", "ट्रेन बदलने की योजना")}</h1>
+      <h1 tabIndex={-1}>{t("Plan a train connection", "ट्रेन बदलने की योजना")}</h1>
       <div className="meta">{t("Find the interchange and check your time between trains.", "साझा स्टेशन और ट्रेन बदलने का समय जाँचें।")}</div>
       <div className="actions">
         <button onClick={manual}>{t("Enter times manually", "समय खुद भरें")}</button>

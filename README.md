@@ -8,15 +8,24 @@ A late train leaves you 15 minutes to change platforms. You need 30. RailSaathi 
 
 A no-login Indian railway transfer planner for the **Fog Mode** challenge at AWS Winter Hacks 2026. Built by Satyam Vishwakarma · SoloSatyam.
 
+**[Open the planner](https://railsaathi-ai.vishsatyam620.workers.dev/)** · [Start the no-login demo](https://railsaathi-ai.vishsatyam620.workers.dev/?demo=1) · [Submission overview](docs/submission.md) · [Architecture](docs/architecture.md) · [Test evidence](docs/testing.md)
+
+## Try Fog Mode in one minute
+
+On the simulated **Tatanagar → Howrah → New Jalpaiguri** journey, try these actions in order.
+
+| Action | What to look for at Howrah |
+|---|---|
+| Choose **High risk** | You have 15 minutes to change trains and need 30. Check the 20:30 sample departure. |
+| Select **Wheelchair** | You now need 50 minutes. The original connection falls short by 35 minutes. |
+| Choose **Stop updates** | The verdict changes to **Uncertain**. Required time stays visible while the margin and alternatives disappear. |
+| Choose **Restore feed** | The app recalculates the risk. Use **Back to planner** to leave the demo. |
+
+The planner labels timetable, manual, simulated and live RailRadar data separately. A later departure does not confirm seat availability. AWS Lambda in Mumbai calculates risk. Ask Saathi currently explains the results in English and Hindi using rules while Bedrock access is blocked.
+
 ![RailSaathi railway connection planner with station, train, boarding date and mobility controls](docs/planner.jpg)
 
-[Run locally](#run-locally) · [How it works](#how-it-works) · [Verification](#verification) · [Demo script](docs/demo.md) · [Submission writeup](docs/submission.md) · [हिन्दी में मोबाइल दृश्य](docs/planner-hi.jpg)
-
-**Public demo:** [railsaathi-ai-r5nvhb.freebuff.site](https://railsaathi-ai-r5nvhb.freebuff.site) — static Next.js export with a server-side relay to the deployed Mumbai backend. No AWS credentials are present in the browser.
-
-**Judge walkthrough** · [2:19 recording guide](docs/demo.md) · [AWS SAM evidence](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274) · [Test results](docs/testing.md)
-
-The quickest way to try Fog Mode is **Try demo → High risk → Wheelchair → Stop updates → Restore feed**. Watch the required 50 minutes stay visible while the available time, margin and later services disappear during the outage. The alert history shows the change and recovery. No sign-in is required.
+[Run locally](#run-locally) · [How it works](#how-it-works) · [Demo script](docs/demo.md) · [Hindi planner](docs/planner-hi.jpg) · [AI tools](docs/ai-usage.md)
 
 ## Plan a connection
 
@@ -140,7 +149,7 @@ python -m tests.weather_smoke
 
 **19 December 2026** · 58 backend tests passed. [Windows CI](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50512477443) passed all 29 setup and desktop checks. The managed local session skipped one vault check. Both Chromium suites, ten axe-core states, lint, type checking, production export, both npm audits and the Open-Meteo cache check passed. See [reproduction steps, historical railway evidence and limits](docs/testing.md). The [Actions workflow](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) runs a separate Windows job and the Docker SAM invocation sequence.
 
-**20 December 2026** · 58 backend tests, 23 setup tests, frontend lint, strict type checking and the static export passed locally. The deployed backend passed signed `GET /api/health` (`200`, `railConfigured: false`) and signed `POST /api/simulate` (`200`, `High risk`, margin `-15`). Unsigned access returned `403`. The public site passed desktop and 360px browser checks: demo status `Comfortable`, metrics `165 / 30 / +135 min`, no page errors and no mobile horizontal overflow. `/api/journeys/...` is blocked with `404` by the relay and proxy. Live RailRadar checks also passed through the public site: `/api/health` returned `railConfigured: true`, `/api/planner` returned `railradar: true`, and live station search, train search and train status returned RailRadar data (`12301` status: running, delay 2 min). See the [deployment record](docs/aws-deployment.md#aws-mumbai-backend-deployment--20-december-2026).
+**20 December 2026** · 60 backend tests, 23 setup tests, frontend lint, strict type checking and the static export passed locally. Before RailRadar activation the deployed backend passed signed `GET /api/health` (`200`, `railConfigured: false`) and signed `POST /api/simulate` (`200`, `High risk`, margin `-15`). Unsigned access returned `403`. The public site passed desktop and 360px browser checks: demo status `Comfortable`, metrics `165 / 30 / +135 min`, no page errors and no mobile horizontal overflow. `/api/journeys/...` is blocked with `404` by the relay and proxy. Live RailRadar checks also passed through the public site: `/api/health` returned `railConfigured: true`, `/api/planner` returned `railradar: true`, and live station search, train search and train status returned RailRadar data (`12301` status: running, delay 2 min). See the [deployment record](docs/aws-deployment.md#aws-mumbai-backend-deployment--20-december-2026).
 
 With AWS SAM CLI, Python 3.12 and a running Docker engine, run the following from the root without deploying.
 

@@ -1,4 +1,8 @@
-# Verification record · 19 December 2026
+# Verification record
+
+## Hosted release · 20 December 2026
+
+[Release checks](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50590731268) passed on `2da0610`, including Chromium, AWS SAM and dependency checks. Public testing confirmed RailRadar configuration and bilingual rules fallback. [Deployment details](aws-deployment.md#hosted-verification-on-20-december-2026).
 
 ## Release checks for Fog Mode
 
