@@ -1,24 +1,23 @@
 # RailSaathi architecture
 
-![Two local entry points feed one Python connection engine](architecture.svg)
-
 The local server handles HTTP requests from the static Next.js planner. The [AWS SAM test driver](../infrastructure/smoke.py) independently submits API Gateway events to a Lambda runtime in Docker. Both paths use [the same Python entry point](../backend/handlers/api.py). The [recorded SAM job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274) covers five disruption steps and two timetable events.
 
 The visible browser polls live observations on five-minute intervals, skips hidden tabs and pauses after one hour. Resuming visibility only checks when due. When data quality fails, the passenger still sees the personal time requirement, with scheduled times labelled separately. Available time, margin, deadline and later departures are withheld. An older assistant answer is cleared on a new result. History stores the initial risk and subsequent changes, never a new row for the same consecutive label.
 
-## Proposed hosting and monitoring
+## Production and local architecture
 
-The hosting path below requires separate approval and a signing relay. It has not been deployed.
+The static Next.js export is served by the production Cloudflare Worker. Its same-origin `/api` proxy permits stateless planning routes and forwards them to the restricted AWS Lambda relay. The relay signs requests to the AWS_IAM API Gateway in Mumbai, which invokes the shared Python application handler. Journey storage and owner-alert routes remain blocked on the public relay.
 
 ```mermaid
 flowchart TD
-  User["Passenger in English or Hindi"] --> UI["Next.js static planner"]
-  UI --> Local["Windows loopback server"]
-  Local --> Handler["Shared Python handler"]
-  UI -. "Optional Amplify" .-> Relay["External authenticated SigV4 relay"]
-  Relay --> Gateway["API Gateway with IAM"]
-  Gateway --> App["Application Lambda"]
-  App --> Handler
+  User["Passenger in English or Hindi"] --> Worker["Cloudflare Worker · static Next.js export"]
+  Worker -->|same-origin /api| Proxy["Allow-listed proxy · 16 KiB body limit"]
+  Proxy --> Relay["Restricted Lambda relay · ap-south-1"]
+  Relay --> Gateway["API Gateway · AWS_IAM"]
+  Gateway --> App["Application Lambda · ap-south-1"]
+  App --> Handler["Shared Python handler"]
+  Local["Windows local HTTP server"] --> Handler
+  Sam["AWS SAM CLI · Docker rehearsal"] --> Handler
   Handler --> Join["Join scheduled legs in IST"]
   Join --> Published["Selected TAG 2026 stops"]
   Join --> Data
@@ -26,20 +25,11 @@ flowchart TD
   Handler --> Data["Rail adapters and Open-Meteo"]
   Data --> Radar["RailRadar live API with server-side key"]
   Data --> Weather["Open-Meteo model conditions"]
-  Handler --> Store["SQLite locally or DynamoDB"]
-  Handler --> Assist["Rules or optional Bedrock"]
-  Timer["EventBridge disabled by default"] --> Worker["Monitor Lambda"]
-  Worker --> Risk
-  Worker --> Data
-  Worker --> Store
-  Store --> Claim{"New status and claim won?"}
-  Claim -->|Yes| Topic["SNS owner topic"]
-  Topic -. "Requires consent" .-> Mail["Confirmed email"]
-  App --> Logs["CloudWatch with seven-day retention"]
-  Worker --> Logs
+  Handler --> Assist["Rules · public fallback"]
+  Assist -. "Invocation currently blocked" .-> Bedrock["Optional Bedrock"]
 ```
 
-Locally serve.py serves frontend/out and calls the same API Gateway v1 handler. SQLite holds API-created journeys. Browser bookmarks use localStorage independently. API-created journeys expire after 24 hours. Their random URL IDs are bearer capabilities. Keep them private. Never enter passenger identity or ticket information. Deleting a browser bookmark does not delete a registered server copy. On 19 December 2026 the live RailRadar path was verified through the local HTTP server, the monitor worker and real timetable alternatives (see [verification](testing.md)).
+Locally `serve.py` serves `frontend/out` and calls the same API Gateway v1 handler. The production relay blocks journey storage and owner alerts; browser bookmarks use localStorage independently. Never enter passenger identity or ticket information. The optional EventBridge monitor remains disabled. Gemini is not connected to the public Worker: its private developer preview sends only a generic risk category and fixed action labels. See the [AI tools disclosure](ai-usage.md).
 
 ## Passenger workflow
 

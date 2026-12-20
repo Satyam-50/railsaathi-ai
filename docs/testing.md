@@ -4,6 +4,10 @@
 
 [Release checks](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50590731268) passed on `2da0610`, including Chromium, AWS SAM and dependency checks. Public testing confirmed RailRadar configuration and bilingual rules fallback. [Deployment details](aws-deployment.md#hosted-verification-on-20-december-2026).
 
+### Current production check · 20 December 2026
+
+The Cloudflare Worker production URL served the planner and demo. Public `/api/health`, `/api/planner`, live Howrah station search and train search for 12301 each returned HTTP 200; health and planner reported RailRadar configured. In the demo, the 150-minute simulated delay recalculated to **High risk**, 15 minutes available, 30 required and **−15 minutes**. Ask Saathi returned the calculated explanation with `Rules`; it did not claim live model inference. At a 360 px viewport the document had no horizontal overflow (345 px viewport content and scroll width after scrollbar), and Escape closed the assistant dialog.
+
 ## Release checks for Fog Mode
 
 [Actions run 50512477443](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50512477443) passed on code revision `b2bee49`. The AWS evidence in the prepared video is from the [earlier verified job](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274). Both Docker runs produced the same seven results.
@@ -100,6 +104,6 @@ The backend suite covers cache timeouts, malformed and out-of-order updates, yea
 
 ## Limits
 
-Live RailRadar lookups, a two-train connection, local HTTP response, monitoring worker and later alternatives were verified on 19 December 2026. No AWS identity, hosted resources, actual SMS/email delivery, Bedrock call, physical phone, screen reader or Lighthouse score has been verified yet. AWS CLI 2.44.3 is installed for the current user. Isolated SAM CLI 1.175.0 passed lint and build locally. Docker invocation was exercised on the GitHub runner. CI uses local SAM containers without cloud credentials. IAM enforcement and service quotas require separate authorized testing after a non-root AWS sign-in.
+Live RailRadar lookups, a two-train connection, the production Worker, public API routes, simulated risk and rules fallback have been verified. No successful Gemini or Bedrock inference, actual SMS/email delivery, physical phone, screen reader or Lighthouse score is claimed. AWS CLI 2.44.3 is installed for the current user. Isolated SAM CLI 1.175.0 passed lint and build locally. Docker invocation was exercised on the GitHub runner. CI uses local SAM containers without cloud credentials. IAM enforcement and service quotas require separate authorized testing after a non-root AWS sign-in.
 
 The original managed desktop folder may display an older Git baseline. Use a separate fresh clone for a clean reproduction. Protect any local work before reconciling Git metadata.

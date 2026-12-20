@@ -8,7 +8,7 @@ A late train leaves you 15 minutes to change platforms. You need 30. RailSaathi 
 
 A no-login Indian railway transfer planner for the **Fog Mode** challenge at AWS Winter Hacks 2026. Built by Satyam Vishwakarma · SoloSatyam.
 
-**[Open the planner](https://railsaathi-ai.vishsatyam620.workers.dev/)** · [Start the no-login demo](https://railsaathi-ai.vishsatyam620.workers.dev/?demo=1) · [Submission overview](docs/submission.md) · [Architecture](docs/architecture.md) · [Test evidence](docs/testing.md)
+**[Open the production planner](https://railsaathi-ai.vishsatyam620.workers.dev/)** · [Start the no-login demo](https://railsaathi-ai.vishsatyam620.workers.dev/?demo=1) · [Watch the YouTube demo](https://youtu.be/p8ybGlYBsZs) · [Submission overview](docs/submission.md) · [Architecture](docs/architecture.md) · [Test evidence](docs/testing.md)
 
 ## Try Fog Mode in one minute
 
@@ -21,7 +21,7 @@ On the simulated **Tatanagar → Howrah → New Jalpaiguri** journey, try these 
 | Choose **Stop updates** | The verdict changes to **Uncertain**. Required time stays visible while the margin and alternatives disappear. |
 | Choose **Restore feed** | The app recalculates the risk. Use **Back to planner** to leave the demo. |
 
-The planner labels timetable, manual, simulated and live RailRadar data separately. A later departure does not confirm seat availability. AWS Lambda in Mumbai calculates risk. Ask Saathi currently explains the results in English and Hindi using rules while Bedrock access is blocked.
+The planner labels timetable, manual, simulated and live RailRadar data separately. A later departure does not confirm seat availability. The production frontend is hosted on Cloudflare Workers; an AWS Lambda in Mumbai calculates risk. Public Ask Saathi uses English/Hindi rules because Bedrock inference is blocked. Gemini is an isolated, local developer preview only and is not called by the public site.
 
 ![RailSaathi railway connection planner with station, train, boarding date and mobility controls](docs/planner.jpg)
 
@@ -110,11 +110,9 @@ Use `python -m infrastructure.aws_connection` to check an existing browser profi
 
 ## Architecture
 
-![The local Next.js planner and AWS SAM CLI in Docker run the same Python handler. Missing data pauses recommendations.](docs/architecture.svg)
+The deployed Next.js static export is served by a Cloudflare Worker. Its same-origin `/api` proxy forwards only allow-listed stateless requests through a restricted AWS Lambda relay to the IAM-protected API Gateway and the shared Python application Lambda in Mumbai. Live RailRadar credentials remain server-side on Lambda. The local HTTP app and SAM rehearsal use the same Python handler. See the [architecture notes](docs/architecture.md).
 
-The [architecture notes](docs/architecture.md) distinguish the running local paths from the proposed hosted system.
-
-**AWS deployment** · The Mumbai backend stack `railsaathi-demo` is deployed and AWS_IAM protected. Endpoint: `https://v9l3sueav1.execute-api.ap-south-1.amazonaws.com/Prod/api`. A separate relay stack, `railsaathi-public-relay`, exposes a restricted server-side Lambda Function URL that signs requests to that API; the public site uses it through a server-side proxy. The relay allows only stateless planning, simulation, weather, train-search and explanation routes and blocks `/api/journeys*` and `/api/alerts*`. Live RailRadar lookup is configured on the hosted Application Lambda with server-side environment variables encrypted at rest. Monitoring is disabled. Mumbai Ministral 3B is configured, but AWS rejected inference on 20 December 2026. Public Ask Saathi answers used rules. See the [deployment record](docs/aws-deployment.md#aws-mumbai-backend-deployment--20-december-2026). The [CI workflow](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) still runs local SAM checks without deploying.
+**AWS deployment** · The Mumbai backend stack `railsaathi-demo` is deployed and AWS_IAM protected. Endpoint: `https://v9l3sueav1.execute-api.ap-south-1.amazonaws.com/Prod/api`. A separate relay stack, `railsaathi-public-relay`, exposes a restricted server-side Lambda Function URL that signs requests to that API; the public site uses it through a server-side proxy. The relay allows only stateless planning, simulation, weather, train-search and explanation routes and blocks `/api/journeys*` and `/api/alerts*`. Live RailRadar lookup is configured on the hosted Application Lambda with server-side environment variables encrypted at rest. Monitoring is disabled. Mumbai Ministral 3B is configured, but AWS rejected inference on 20 December 2026. Public Ask Saathi answers used rules. See the [deployment record](docs/aws-deployment.md#aws-mumbai-backend-deployment--20-december-2026). The [CI workflow](https://github.com/Satyam-50/railsaathi-ai/actions/workflows/test.yml) still runs local SAM checks without deploying. Public Worker and API status is described in the deployment record below; no production AI inference is claimed.
 
 | Setting | Purpose |
 |---|---|
@@ -166,11 +164,11 @@ For a direct staged handler check without Docker, run `python infrastructure/smo
 
 - Live RailRadar tracking works only with an authorized key or gateway. It is not an official Indian Railways feed. The offline timetable cannot establish current operation, and no booking, platform accessibility guarantee, seat inventory or ticket validity check is included. Confirm travel decisions with the railway.
 - Current conditions are model data near the selected station from [Open-Meteo](https://open-meteo.com/). They do not forecast the passenger's chosen journey date.
-- The AWS Mumbai backend, public frontend and hosted RailRadar lookup are deployed. Real email delivery is disabled. Bedrock inference remains unverified. Saved journeys and owner alerts are blocked on the public relay. The monitoring design targets a small private demo. See the [security review](docs/security.md) for the remaining production limits.
+- The AWS Mumbai backend, Cloudflare Workers frontend and hosted RailRadar lookup are deployed. Real email delivery is disabled. Public Bedrock inference remains blocked, and Gemini is private/local only. Saved journeys and owner alerts are blocked on the public relay. See the [security review](docs/security.md) for the remaining production limits.
 - OpenAI ChatGPT, Codex and Freebuff assisted with implementation, translation, visuals, tests and documentation. See [AI usage disclosure](docs/ai-usage.md) and [license](LICENSE).
 
 ## Ask Saathi in English and Hindi
 
-Choose **Why this risk?** or **Wheelchair transfer?** for a transfer explanation. The app calculates the time you have, the time you need and the difference. With the Mumbai model enabled, Amazon Bedrock can choose one next step from a short list. Only validated choices display a Bedrock label. The default is local rules.
+Choose **Why this risk?** or **Wheelchair transfer?** for a transfer explanation. The app calculates the time you have, the time you need and the difference. On the public site, Ask Saathi currently uses rules; Bedrock inference is blocked. Run `python private_saathi.py` locally to open the separate [private Gemini preview](private_saathi.py) with its masked key prompt. It sends only a calculated risk category and fixed actions, and falls back to rules. Google's free-tier terms allow prompt review and product improvement, so Gemini is not enabled for public passenger inference.
 
 **Time remaining?** uses the calculated arrival deadline in IST. **Next train?** checks the supplied services. A timetable entry never confirms a seat. Missing or stale updates suppress the verdict. See [activation and verification](docs/aws-deployment.md#ask-saathi-activation).

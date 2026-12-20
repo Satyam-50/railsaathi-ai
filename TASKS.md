@@ -147,7 +147,8 @@
 - [x] Check 58 backend tests, 28 local setup checks plus one environment skip, production build, lint, strict types, dependency audits, browser suites, 10 automated accessibility states and weather cache reuse.
 - [x] Verify the seven-event staged sequence. Check the Docker SAM evidence in GitHub Actions. Separate those checks from hosted services.
 - [x] Prepare the captioned local guide cut, [shot list](docs/demo.md), [submission copy](docs/submission.md), [architecture diagram](docs/architecture.svg) and AI attribution.
-- [ ] Entrant to review the video, upload to YouTube, check the signed-out link, verify registration and submit the form.
+- [x] Entrant reports YouTube upload and student verification complete.
+- [ ] Check the video signed out and submit the hackathon form manually; do not submit on the entrant's behalf.
 - [ ] After owner confirmation only, resume temporary non-root verification and read-only checks. Keep grants, costs and any deployment subject to explicit approval.
 
 ## AWS Mumbai backend deployment · 20 December 2026
@@ -158,14 +159,14 @@
 - [x] Diagnose the earlier `500`: the SAM AWS_IAM integration uses caller credentials (`arn:aws:iam::*:user/*`), so the signing identity also needs `lambda:InvokeFunction` on the Application function. The owner added the temporary inline policy `Railsaathi-CloudTesting-Invoke`; updated `infrastructure/policies/cloud-testing.json` to record the permission.
 - [x] Re-run local checks after the deployment/documentation changes: 58 backend tests, 23 setup tests, frontend lint, strict type checking and static build.
 - [x] Update README and `docs/aws-deployment.md` with the backend deployment record, IAM requirement, temporary IAM cleanup steps and remaining hosting/live-provider limits.
-- [ ] Public frontend deployment remains blocked: no authenticated server-side relay or approved hosting exists, and the static export cannot sign AWS requests. Needs an owner-approved relay with authentication, ownership checks, route restrictions, rate limits and server-only IAM credentials, plus hosting that does not require a Free Plan upgrade.
-- [ ] Live railway provider is not configured on the hosted API (`railConfigured: false`); the current template and role boundary do not allow a railway secret/SSM path. Needs separate owner-approved secret and permission changes.
+- [x] At this checkpoint the public frontend deployment was blocked; resolved by the restricted relay and public Worker recorded below.
+- [x] At this checkpoint the hosted railway provider was not configured; later enabled with owner approval and verified below.
 
 ## Public frontend deployment · 20 December 2026
 
 - [x] Create separate CloudFormation stack `railsaathi-public-relay` with a minimal Lambda relay role, Python 3.12 relay Lambda and public Function URL in `ap-south-1`; no permanent keys, no Free Plan upgrade.
 - [x] Relay signs requests to the IAM API with its role credentials; it allows only stateless GET/POST planning routes, caps bodies at 16 KiB, blocks `/api/journeys*` and `/api/alerts*`, and returns `404` for blocked paths.
-- [x] Deploy the static Next.js export on Freebuff Sites (`railsaathi-ai-r5nvhb`) with a server-side Worker proxy `/api/*` to the relay. Source files: `infrastructure/public-relay-stack.yaml`, `infrastructure/public-relay-worker.mjs`, `sites-manifest.json`.
+- [x] Original public static export deployed on Freebuff Sites (`railsaathi-ai-r5nvhb`) with a server-side Worker proxy `/api/*` to the relay. The current production URL is the Cloudflare Worker listed in Final hackathon preparation below.
 - [x] Publish and test the public site at `https://railsaathi-ai-r5nvhb.freebuff.site`: homepage `200`, `/api/health` `200` with `railConfigured: false`, `/api/simulate` `200` `High risk` `-15`, `/api/journeys/abc` `404`. Chromium at 1440px and 360px showed `Comfortable`, metrics `165 / 30 / +135 min`, zero page errors and no mobile overflow.
 - [x] Update README, deployment documentation and this checklist; push the verified changes to GitHub main.
 - [x] Enable live RailRadar on the hosted Application Lambda with owner authorization: set `RAIL_PROVIDER=railradar` and add the server-side `RAILRADAR_API_KEY` environment variable through the AWS Console; Lambda encrypts environment variables at rest. No frontend, Worker or browser secret is present.
@@ -186,3 +187,16 @@
 
 ## Train suggestions
 - [x] Added two-character train autocomplete to both RailRadar train fields with a 350 ms delay, a shared one-minute cache and keyboard selection. Codex assisted with the UI and provider fixture tests. Local lint, type checking, export and 60 backend tests passed.
+
+## Submission video
+- [x] Exported and decoded the 2:45.20 Full HD submission cut with 49 caption cues. Codex used the local project video, AI narration, illustrated search, Ask Saathi and navigation examples, and a dated RailRadar capture. No live model inference is claimed.
+
+## Final hackathon preparation · 20 December 2026
+
+- [x] Fast-forwarded local `main` to fetched `origin/main` without overwriting local work; retained the independent local preview and task notes.
+- [x] Confirmed Google's current terms and the free tier for `gemini-3.1-flash-lite`. Kept Gemini in a masked, consent-gated local developer preview; only a computed risk class and fixed actions leave the device. Public passenger inference remains disabled because free-tier data may be reviewed/used to improve products and the terms do not allow consumer use.
+- [x] Preserve deterministic risk, local English/Hindi/Hinglish phrasing, rules fallback, 4-second timeout and session request limits. No live Gemini call or key activation was performed.
+- [x] Update README, production architecture, deployment status, submission copy and AI disclosure with the current Cloudflare URL, YouTube demo and verified feature status.
+- [x] Verify the live Worker homepage, health/planner APIs, RailRadar station/train search, −15-minute simulated risk, public Ask Saathi rules response, 360 px mobile overflow and Escape keyboard close.
+- [x] Pass 62 backend tests, frontend lint, strict TypeScript check and static production build. No production frontend or infrastructure change required; the already-live Worker was not redeployed.
+- [ ] Owner to verify signed-out YouTube access and submit the hackathon form before deadline.

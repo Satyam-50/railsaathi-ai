@@ -2,6 +2,9 @@
 
 **One-line pitch** — RailSaathi helps passengers decide whether to change trains, check a later service or wait for a reliable update.
 
+- **Production planner:** https://railsaathi-ai.vishsatyam620.workers.dev/
+- **YouTube demo:** https://youtu.be/p8ybGlYBsZs
+
 ## Project description for the submission form
 
 A delayed train leaves me 15 minutes to change platforms at Howrah. I need 30. If I need wheelchair assistance, that becomes 50. And if the last train update is 35 minutes old, should I trust the countdown at all?
@@ -10,13 +13,15 @@ I built RailSaathi AI to answer that question in English and Hindi. It matches t
 
 The app records changes in risk. Missing, stale or conflicting updates suspend the verdict and later recommendations. A fresh observation triggers a new calculation. The video shows a published timetable, a manual delay and a separate simulation so anyone can reproduce the same disruption.
 
-I used AWS SAM CLI to build and invoke the Python Lambda locally in Docker. Seven events exercise the same handler as the local app, including signal loss, recovery and a real timetable connection. The public application uses an AWS Lambda relay, IAM-protected API Gateway and a Python Lambda in Mumbai. Live RailRadar lookup is separate from the reproducible simulation. Ask Saathi uses the rules fallback because Bedrock rejected inference.
+I used AWS SAM CLI to build and invoke the Python Lambda locally in Docker. Seven events exercise the same handler as the local app, including signal loss, recovery and a timetable connection. The production frontend is a static Next.js export served by Cloudflare Workers. A restricted AWS Lambda relay signs requests to IAM-protected API Gateway and the Python Lambda in Mumbai. Live RailRadar lookup is separate from the reproducible simulation. Public Ask Saathi uses the rules fallback because Bedrock inference is blocked. Gemini remains a private local developer preview; no live Gemini inference is claimed.
 
 I used OpenAI ChatGPT, Codex and Freebuff for development, design review, translation, testing and documentation. The prepared video uses synthetic English narration.
 
 ## YouTube
 
 **Suggested title** — RailSaathi AI | Can I still catch my train? | AWS Winter Hacks 2026 · Fog Mode
+
+**Published video** — https://youtu.be/p8ybGlYBsZs
 
 **Suggested description**
 
@@ -33,7 +38,7 @@ The video uses a selected Indian Railways 2026 timetable, a manually entered del
 - 01:43 Hindi on a small screen
 - 01:50 Architecture and AWS SAM evidence
 
-[Public repository](https://github.com/Satyam-50/railsaathi-ai) · [SAM run shown](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274) · [Data credits](data-sources.md) · [AI tools](ai-usage.md)
+[Production planner](https://railsaathi-ai.vishsatyam620.workers.dev/) · [Public repository](https://github.com/Satyam-50/railsaathi-ai) · [SAM run shown](https://github.com/Satyam-50/railsaathi-ai/actions/runs/50488751260/job/155786518274) · [Data credits](data-sources.md) · [AI tools](ai-usage.md)
 
 ## Evidence against the official judging criteria
 
@@ -49,4 +54,4 @@ The video uses a selected Indian Railways 2026 timetable, a manually entered del
 
 The [official event brief](https://www.wemakedevs.org/aws/winter) explicitly lists SAM CLI under AWS open-source options and treats local and cloud builds equally. The [rules](https://www.wemakedevs.org/aws/winter/rules) require visible AWS use in the video. Agent Toolkit assisted development. The brief gives no explicit assurance that installing or using that toolkit alone qualifies. The working SAM invocation sequence is the AWS evidence for this entry.
 
-If cloud access is unavailable, keep this exact local version. The timetable, manual delay, disruption, Hindi and recorded SAM output require no account sign-in. With no railway key or provider connection, skip live footage. A previous RailRadar observation cannot establish a current departure. No Bedrock responses, hosted monitoring or SNS delivery are claimed.
+The published Worker and Mumbai backend provide the live demo; the local version remains an offline fallback. The timetable, manual delay, disruption, Hindi and recorded SAM output require no account sign-in. A previous RailRadar observation cannot establish a current departure. No Bedrock or Gemini responses, hosted monitoring or SNS delivery are claimed.
